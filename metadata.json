@@ -1,0 +1,11 @@
+{
+  "name": "Eclectic Companion Pro",
+  "description": "Enterprise construction SaaS platform for project management, SIDAP site assessment, building materials marketplace, AI defect & safety detection, stakeholder site logs with digital signatures, and document viewers.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

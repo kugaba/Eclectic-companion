@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="128" fill="#0F172A"/>
+  <rect x="24" y="24" width="464" height="464" rx="104" fill="none" stroke="#F59E0B" stroke-width="8" stroke-dasharray="16 16"/>
+  <g transform="translate(106, 106) scale(1.25)">
+    <!-- Helmet & Building Icon in Construction Amber -->
+    <path d="M120 20 L220 75 V185 L120 240 L20 185 V75 Z" fill="#1E293B" stroke="#F59E0B" stroke-width="8"/>
+    <path d="M120 45 L195 88 V170 L120 215 L45 170 V88 Z" fill="#0F172A" stroke="#38BDF8" stroke-width="6"/>
+    <!-- Hardhat outline -->
+    <circle cx="120" cy="115" r="45" fill="#F59E0B"/>
+    <path d="M75 125 C75 90 165 90 165 125 Z" fill="#D97706"/>
+    <rect x="65" y="125" width="110" height="12" rx="6" fill="#F59E0B"/>
+    <rect x="112" y="85" width="16" height="30" rx="4" fill="#FEF3C7"/>
+  </g>
+  <text x="256" y="440" text-anchor="middle" fill="#F8FAFC" font-family="Plus Jakarta Sans, sans-serif" font-weight="bold" font-size="36" letter-spacing="2">ECLECTIC PRO</text>
+</svg>

@@ -15,7 +15,9 @@ import {
   Smartphone,
   Download,
   ShieldCheck,
-  ChevronRight
+  ChevronRight,
+  Image as ImageIcon,
+  Users as UsersIcon
 } from 'lucide-react';
 import { NavigationTab } from '../../types';
 import { triggerHaptic } from '../../utils/haptics';
@@ -38,7 +40,7 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
   const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   const handleSelect = (tab: NavigationTab) => {
-    triggerHaptic('light');
+    triggerHaptic(20);
     onNavigate(tab);
     setShowMoreMenu(false);
   };
@@ -55,14 +57,14 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
       label: 'Defect AI',
       icon: ScanEye,
       badge: activeDefectCount,
-      badgeColor: 'bg-rose-500 text-white',
+      badgeColor: 'bg-stone-700 text-white',
     },
     {
       id: 'SITELOG' as NavigationTab,
       label: 'Site Log',
       icon: FileSignature,
       badge: openInstructionsCount,
-      badgeColor: 'bg-amber-500 text-white',
+      badgeColor: 'bg-stone-800 text-white',
     },
     {
       id: 'MARKETPLACE' as NavigationTab,
@@ -84,14 +86,16 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
     { id: 'FINANCE' as NavigationTab, label: 'Finance & Receipts', icon: ReceiptIcon, desc: 'Cost tracking & valuation certificates' },
     { id: 'INVENTORY' as NavigationTab, label: 'Inventory & Deliveries', icon: Boxes, desc: 'Stock levels & waybills' },
     { id: 'DOCUMENTS' as NavigationTab, label: 'Document Viewers Hub', icon: FolderOpen, desc: 'Drawings, BOQ & CAD plans' },
+    { id: 'CATALOG' as NavigationTab, label: 'Site Photos & Catalog', icon: ImageIcon, desc: 'Photo log, notes & printable report' },
+    { id: 'TEAM' as NavigationTab, label: 'Project Team & RBAC', icon: UsersIcon, desc: 'Invite members & manage permissions' },
   ];
 
   const isMoreActive = moreItems.some((item) => item.id === activeTab);
 
   return (
     <>
-      {/* Android Bottom Navigation Bar (Material 3 Style) */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-2 py-1 flex items-center justify-around shadow-2xl safe-area-pb">
+      {/* Android Bottom Navigation Bar with White, Grey & Beige minimalist straight lines */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-[#FAF8F5] border-t border-stone-300 px-2 py-1 flex items-center justify-around shadow-sm safe-area-pb">
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
           const Icon = item.icon;
@@ -99,21 +103,21 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
             <button
               key={item.id}
               onClick={() => handleSelect(item.id)}
-              className="flex-1 flex flex-col items-center justify-center py-1 relative group transition-all"
+              className="flex-1 flex flex-col items-center justify-center py-1.5 relative group transition-all"
             >
-              {/* Material 3 Active Indicator Pill */}
+              {/* Straight Line Active Indicator */}
               <div
-                className={`relative px-4 py-1 rounded-full transition-all duration-200 flex items-center justify-center ${
+                className={`relative px-3.5 py-1 transition-all duration-150 flex items-center justify-center ${
                   isActive
-                    ? 'bg-amber-400 text-slate-950 shadow-md scale-105'
-                    : 'text-slate-400 group-hover:text-slate-200'
+                    ? 'bg-stone-900 text-white shadow-2xs border border-stone-900'
+                    : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
-                <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
+                <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.2]' : 'stroke-[1.8]'}`} />
                 {item.badge > 0 && (
                   <span
-                    className={`absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full text-[10px] font-bold flex items-center justify-center shadow-xs ${
-                      item.badgeColor || 'bg-rose-500 text-white'
+                    className={`absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 text-[10px] font-bold flex items-center justify-center shadow-xs ${
+                      item.badgeColor || 'bg-stone-700 text-white'
                     }`}
                   >
                     {item.badge}
@@ -121,8 +125,8 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
                 )}
               </div>
               <span
-                className={`text-[10px] tracking-tight mt-0.5 font-medium transition-colors ${
-                  isActive ? 'text-amber-400 font-bold' : 'text-slate-400'
+                className={`text-[10px] tracking-tight mt-1 font-medium transition-colors ${
+                  isActive ? 'text-stone-900 font-bold' : 'text-stone-600'
                 }`}
               >
                 {item.label}
@@ -134,23 +138,23 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
         {/* More Menu Toggle */}
         <button
           onClick={() => {
-            triggerHaptic('light');
+            triggerHaptic(20);
             setShowMoreMenu(true);
           }}
-          className="flex-1 flex flex-col items-center justify-center py-1 relative group"
+          className="flex-1 flex flex-col items-center justify-center py-1.5 relative group"
         >
           <div
-            className={`relative px-4 py-1 rounded-full transition-all duration-200 flex items-center justify-center ${
+            className={`relative px-3.5 py-1 transition-all duration-150 flex items-center justify-center ${
               isMoreActive
-                ? 'bg-amber-400 text-slate-950 shadow-md scale-105'
-                : 'text-slate-400 group-hover:text-slate-200'
+                ? 'bg-stone-900 text-white shadow-2xs border border-stone-900'
+                : 'text-stone-600 hover:text-stone-900'
             }`}
           >
-            <Menu className={`w-5 h-5 ${isMoreActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
+            <Menu className={`w-5 h-5 ${isMoreActive ? 'stroke-[2.2]' : 'stroke-[1.8]'}`} />
           </div>
           <span
-            className={`text-[10px] tracking-tight mt-0.5 font-medium transition-colors ${
-              isMoreActive ? 'text-amber-400 font-bold' : 'text-slate-400'
+            className={`text-[10px] tracking-tight mt-1 font-medium transition-colors ${
+              isMoreActive ? 'text-stone-900 font-bold' : 'text-stone-600'
             }`}
           >
             More
@@ -158,27 +162,27 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
         </button>
       </nav>
 
-      {/* Android Bottom Sheet for "More" Navigation */}
+      {/* Android Bottom Sheet for "More" Navigation in white/beige */}
       {showMoreMenu && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex flex-col justify-end bg-stone-900/60 backdrop-blur-2xs animate-in fade-in duration-150">
           <div
-            className="w-full bg-slate-900 border-t border-slate-800 rounded-t-3xl p-5 shadow-2xl animate-in slide-in-from-bottom-8 duration-300 max-h-[85vh] overflow-y-auto"
+            className="w-full bg-[#FAF8F5] border-t border-stone-300 p-5 shadow-xl animate-in slide-in-from-bottom-8 duration-200 max-h-[85vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Sheet Handle */}
-            <div className="w-12 h-1.5 bg-slate-700 rounded-full mx-auto mb-4" />
+            <div className="w-12 h-1 bg-stone-300 mx-auto mb-4" />
 
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-300 mb-3">
               <div>
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-amber-400" />
+                <h3 className="text-sm font-bold text-stone-900 flex items-center gap-2">
+                  <Smartphone className="w-4 h-4 text-stone-700" />
                   Additional Modules
                 </h3>
-                <p className="text-xs text-slate-400">Eclectic Companion Pro Android Suite</p>
+                <p className="text-xs text-stone-500">Eclectic Companion Pro Construction Suite</p>
               </div>
               <button
                 onClick={() => setShowMoreMenu(false)}
-                className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition-colors"
+                className="w-8 h-8 bg-white hover:bg-stone-100 text-stone-700 flex items-center justify-center transition-colors border border-stone-300"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -193,44 +197,44 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
                   <button
                     key={item.id}
                     onClick={() => handleSelect(item.id)}
-                    className={`w-full flex items-center justify-between p-3 rounded-xl text-left transition-all ${
+                    className={`w-full flex items-center justify-between p-3 text-left transition-all border ${
                       isItemActive
-                        ? 'bg-amber-400 text-slate-950 font-bold'
-                        : 'bg-slate-800/60 hover:bg-slate-800 text-slate-200'
+                        ? 'bg-white border-stone-900 text-stone-950 font-bold border-l-4'
+                        : 'bg-white hover:bg-[#F5F2EC] border-stone-200 text-stone-800'
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <div
-                        className={`w-9 h-9 rounded-lg flex items-center justify-center ${
-                          isItemActive ? 'bg-slate-950 text-amber-400' : 'bg-slate-700 text-amber-400'
+                        className={`w-9 h-9 flex items-center justify-center border ${
+                          isItemActive ? 'bg-stone-900 text-white border-stone-900' : 'bg-[#FAF8F5] text-stone-700 border-stone-300'
                         }`}
                       >
                         <Icon className="w-5 h-5" />
                       </div>
                       <div>
-                        <div className={`text-xs font-semibold ${isItemActive ? 'text-slate-950' : 'text-white'}`}>
+                        <div className={`text-xs font-semibold ${isItemActive ? 'text-stone-950' : 'text-stone-900'}`}>
                           {item.label}
                         </div>
-                        <div className={`text-[11px] ${isItemActive ? 'text-slate-800' : 'text-slate-400'}`}>
+                        <div className={`text-[11px] ${isItemActive ? 'text-stone-700' : 'text-stone-500'}`}>
                           {item.desc}
                         </div>
                       </div>
                     </div>
-                    <ChevronRight className={`w-4 h-4 ${isItemActive ? 'text-slate-950' : 'text-slate-500'}`} />
+                    <ChevronRight className={`w-4 h-4 ${isItemActive ? 'text-stone-900' : 'text-stone-400'}`} />
                   </button>
                 );
               })}
             </div>
 
-            {/* Android PWA Install Banner inside More Menu */}
-            <div className="p-3 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30 rounded-2xl flex items-center justify-between">
+            {/* Install Banner inside More Menu */}
+            <div className="p-3 bg-white border border-stone-300 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 bg-stone-900 text-white flex items-center justify-center shrink-0 border border-stone-900">
                   <Download className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-bold text-white">Install Android App</div>
-                  <div className="text-[10px] text-slate-400">Add to Home Screen for Offline Access</div>
+                  <div className="text-xs font-bold text-stone-900">Install Mobile App</div>
+                  <div className="text-[10px] text-stone-500">Add to Home Screen for Offline Access</div>
                 </div>
               </div>
               <button
@@ -238,7 +242,7 @@ export const AndroidBottomNav: React.FC<AndroidBottomNavProps> = ({
                   setShowMoreMenu(false);
                   onOpenInstallModal();
                 }}
-                className="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[11px] rounded-lg transition-colors shadow-xs"
+                className="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white font-bold text-[11px] transition-colors border border-stone-900 shadow-2xs"
               >
                 Install
               </button>

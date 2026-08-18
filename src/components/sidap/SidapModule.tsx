@@ -297,8 +297,22 @@ export const SidapModule: React.FC<SidapModuleProps> = ({
 
   return (
     <div className="space-y-6 pb-12">
+      {/* Statutory Legal & Planning Notice Disclaimer Banner */}
+      <div className="bg-amber-50/90 border border-amber-300 p-4 text-xs text-amber-950 flex items-start gap-3 shadow-2xs">
+        <ShieldAlert className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+        <div className="space-y-1">
+          <div className="font-bold uppercase tracking-wider text-[11px] text-amber-900 flex items-center gap-1.5">
+            <span>Statutory Legal & Planning Information Disclaimer</span>
+            <span className="px-1.5 py-0.2 text-[9px] bg-amber-200/80 text-amber-900 font-mono">PUBLIC RECORDS NOTICE</span>
+          </div>
+          <p className="text-[11px] text-amber-900/90 leading-relaxed font-medium">
+            <strong>Disclaimer:</strong> The SIDAP (Site Intelligence & Development Assessment Platform) feature is based on publicly available information, statutory master plans, and regional development frameworks that are subject to change by regulatory authorities (e.g., FCDA, LASPPPA, NITP, State Urban Planning Boards). This automated screening is provided for preliminary feasibility evaluation. Mandatory cadastral boundary surveys, certified structural vetting, and on-site geotechnical borehole ground-truthing by licensed professionals (COREN/ARCON/TOPREC) are required prior to physical groundbreaking and statutory building plan approval.
+          </p>
+        </div>
+      </div>
+
       {/* Header Banner - Nationwide Nigerian Edition */}
-      <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-sky-950 p-6 sm:p-7 rounded-3xl border border-slate-800 text-white shadow-xl">
+      <div className="bg-stone-900 p-6 sm:p-7 border border-stone-800 text-white shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs text-sky-400 font-bold mb-1.5 uppercase tracking-wider">
@@ -627,10 +641,8 @@ export const SidapModule: React.FC<SidapModuleProps> = ({
                   <span className="text-xs font-semibold text-slate-500">Site Area & Regional Yield</span>
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                     {current.siteAreaPlots}{' '}
-                    {current.state === 'Abuja (FCT)'
-                      ? 'FCT Plots'
-                      : current.state === 'Lagos'
-                      ? 'Lagos Plots'
+                    {currentStateInfo?.plotConventions?.plotName
+                      ? `${currentStateInfo.name} Standard Plots`
                       : 'Plots'}
                   </span>
                 </div>

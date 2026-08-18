@@ -1,0 +1,89 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper authentication check
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && (request.auth.uid == userId || resource == null);
+      allow delete: if false;
+    }
+
+    // Projects collection
+    match /projects/{projectId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn();
+      allow delete: if isSignedIn();
+
+      // Subcollections under projects
+      match /members/{memberId} {
+        allow read, write: if isSignedIn();
+      }
+
+      match /stages/{stageId} {
+        allow read, write: if isSignedIn();
+      }
+
+      match /tasks/{taskId} {
+        allow read, write: if isSignedIn();
+      }
+
+      match /receipts/{receiptId} {
+        allow read, write: if isSignedIn();
+      }
+
+      match /dailyLogs/{logId} {
+        allow read, write: if isSignedIn();
+      }
+
+      match /defects/{defectId} {
+        allow read, write: if isSignedIn();
+      }
+
+      match /channels/{channelId} {
+        allow read, write: if isSignedIn();
+
+        match /messages/{messageId} {
+          allow read, write: if isSignedIn();
+        }
+      }
+
+      match /documents/{docId} {
+        allow read, write: if isSignedIn();
+      }
+    }
+
+    // Top-level channels & chat feeds
+    match /channels/{channelId} {
+      allow read, write: if isSignedIn();
+
+      match /messages/{messageId} {
+        allow read, write: if isSignedIn();
+      }
+    }
+
+    // Top-level marketplace products and orders
+    match /marketplace_products/{productId} {
+      allow read: if true;
+      allow write: if isSignedIn();
+    }
+
+    match /marketplace_orders/{orderId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Top-level SIDAP assessments
+    match /sidap_assessments/{assessmentId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Fallback collection permissions for collaborative sync
+    match /{document=**} {
+      allow read, write: if isSignedIn();
+    }
+  }
+}

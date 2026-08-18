@@ -1,12 +1,80 @@
 import React, { useState, useEffect } from 'react';
+import {
+  Building2,
+  Calendar,
+  Layers,
+  Sparkles,
+  ClipboardList,
+  CheckCircle2,
+  AlertTriangle,
+  FileText,
+  MapPin,
+  TrendingUp,
+  Receipt as ReceiptIcon,
+  MessageSquare,
+  Users,
+  Unlock,
+  Lock,
+  ArrowRight,
+  Plus,
+  Compass,
+  Zap,
+  Phone,
+  Store,
+  FileSignature,
+  FileSpreadsheet,
+  ScanEye,
+  Smartphone,
+  Tablet,
+  Monitor,
+  Download,
+  CheckSquare,
+  Bell,
+  Image as ImageIcon
+} from 'lucide-react';
+import {
+  NavigationTab,
+  Project,
+  POWStage,
+  Task,
+  Receipt,
+  InventoryItem,
+  SidapAssessment,
+  MarketplaceProduct,
+  MarketplaceVendor,
+  PurchaseOrder,
+  DefectDetectionRun,
+  DailySiteLog,
+  DocumentViewerAsset,
+  User,
+  ProjectMember,
+  UserRole,
+  SitePhotoItem,
+  ProjectNoteItem
+} from './types';
+import {
+  INITIAL_PROJECTS,
+  INITIAL_POW_STAGES,
+  INITIAL_TASKS,
+  INITIAL_RECEIPTS,
+  INITIAL_INVENTORY,
+  INITIAL_SIDAP_ASSESSMENTS,
+  INITIAL_MARKETPLACE_PRODUCTS,
+  INITIAL_VENDORS,
+  INITIAL_PURCHASE_ORDERS,
+  INITIAL_DEFECT_RUNS,
+  INITIAL_DAILY_SITE_LOGS,
+  INITIAL_DOCUMENT_ASSETS,
+  INITIAL_USERS,
+} from './data';
 import { Header } from './components/common/Header';
 import { Sidebar } from './components/common/Sidebar';
-import { AndroidStatusBar } from './components/common/AndroidStatusBar';
 import { AndroidBottomNav } from './components/common/AndroidBottomNav';
 import { AndroidFAB } from './components/common/AndroidFAB';
+import { AndroidStatusBar } from './components/common/AndroidStatusBar';
 import { AndroidInstallModal } from './components/common/AndroidInstallModal';
 import { CreateProjectModal } from './components/common/CreateProjectModal';
-import { LoginPage } from './components/auth/LoginPage';
+import { ConstructionWatermark } from './components/common/ConstructionWatermark';
 import { ProjectOverview } from './components/core/ProjectOverview';
 import { ProgramOfWorksView } from './components/core/ProgramOfWorksView';
 import { TasksAndWorkView } from './components/core/TasksAndWorkView';
@@ -17,80 +85,61 @@ import { MarketplaceModule } from './components/marketplace/MarketplaceModule';
 import { DefectDetectionModule } from './components/defects/DefectDetectionModule';
 import { SiteLogSignaturesModule } from './components/sitelog/SiteLogSignaturesModule';
 import { DocumentViewersHub } from './components/documents/DocumentViewersHub';
-import {
-  loadStoredData,
-  saveStoredData,
-  removeStoredData,
-  clearAllStoredData,
-} from './services/storage';
-import {
-  Project,
-  User,
-  NavigationTab,
-  POWStage,
-  Task,
-  Receipt,
-  InventoryItem,
-  DeliveryRecord,
-  SidapAssessment,
-  MarketplaceProduct,
-  MarketplaceVendor,
-  PurchaseOrder,
-  DefectDetectionRun,
-  DailySiteLog,
-  SiteLogEntry,
-  DocumentViewerAsset,
-} from './types';
-import {
-  INITIAL_PROJECTS,
-  INITIAL_USERS,
-  INITIAL_POW_STAGES,
-  INITIAL_TASKS,
-  INITIAL_RECEIPTS,
-  INITIAL_INVENTORY,
-  INITIAL_DELIVERIES,
-  INITIAL_SIDAP_ASSESSMENTS,
-  INITIAL_MARKETPLACE_PRODUCTS,
-  INITIAL_VENDORS,
-  INITIAL_PURCHASE_ORDERS,
-  INITIAL_DEFECT_RUNS,
-  INITIAL_DAILY_SITE_LOGS,
-  INITIAL_DOCUMENT_ASSETS,
-} from './data/mockDatabase';
-import {
-  FileText,
-  X,
-  CheckCircle2,
-  Download,
-  ShieldCheck,
-  Smartphone,
-  Plus,
-  Building2,
-  Layers,
-  LogOut,
-  RotateCcw
-} from 'lucide-react';
-import confetti from 'canvas-confetti';
+import { LookaheadDispatchModal } from './components/notifications/LookaheadDispatchModal';
+import { SitePhotosAndCatalogModule } from './components/catalog/SitePhotosAndCatalogModule';
+import { ProjectTeamView } from './components/team/ProjectTeamView';
+import { LoginPage } from './components/auth/LoginPage';
 import { triggerHaptic } from './utils/haptics';
 
-export function App() {
-  // Authentication State
+// Safe LocalStorage State Helper with Quota Protection
+const loadStoredData = <T,>(key: string, fallback: T): T => {
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved) return JSON.parse(saved);
+  } catch (e) {
+    console.warn('Error loading stored key', key, e);
+  }
+  return fallback;
+};
+
+const saveStoredData = <T,>(key: string, data: T): void => {
+  try {
+    let payloadToSave: any = data;
+    // Strip large dataUrl strings from documents to avoid QuotaExceededError in localStorage
+    if (key === 'eclectic_documents' && Array.isArray(data)) {
+      payloadToSave = data.map((doc: any) => {
+        if (doc?.filePayload?.dataUrl && doc.filePayload.dataUrl.length > 50000) {
+          return {
+            ...doc,
+            filePayload: {
+              ...doc.filePayload,
+              dataUrl: '', // Keep in-memory, sanitize persistent storage
+            },
+          };
+        }
+        return doc;
+      });
+    }
+    localStorage.setItem(key, JSON.stringify(payloadToSave));
+  } catch (e) {
+    console.warn('LocalStorage save skipped or failed for key:', key, e);
+  }
+};
+
+export const App: React.FC = () => {
+  // Current active user
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
-    return loadStoredData<User | null>('eclectic_auth_user', null);
+    return loadStoredData<User | null>('eclectic_current_user', INITIAL_USERS[0] || null);
   });
 
-  // Projects State
+  // Projects list
   const [projects, setProjects] = useState<Project[]>(() => {
     return loadStoredData<Project[]>('eclectic_projects', INITIAL_PROJECTS);
   });
 
+  // Current active selected project
   const [currentProject, setCurrentProject] = useState<Project | null>(() => {
     const storedProjects = loadStoredData<Project[]>('eclectic_projects', INITIAL_PROJECTS);
-    const storedCurrentId = loadStoredData<string | null>('eclectic_current_project_id', null);
-    if (storedCurrentId) {
-      const found = storedProjects.find((p) => p.id === storedCurrentId);
-      if (found) return found;
-    }
     return storedProjects[0] || null;
   });
 
@@ -98,6 +147,7 @@ export function App() {
   const [showCreateProjectModal, setShowCreateProjectModal] = useState(false);
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [showDailyReportModal, setShowDailyReportModal] = useState(false);
+  const [showLookaheadModal, setShowLookaheadModal] = useState(false);
 
   // Users list (can include current user and team members)
   const [users, setUsers] = useState<User[]>(() => {
@@ -107,8 +157,12 @@ export function App() {
   // Navigation
   const [activeTab, setActiveTab] = useState<NavigationTab>('OVERVIEW');
 
-  // Android View Simulation State
-  const [deviceMode, setDeviceMode] = useState<'phone' | 'tablet' | 'responsive'>('phone');
+  // Device Layout Mode - Defaults to portrait mobile phone mode as requested
+  const [deviceMode, setDeviceMode] = useState<'phone' | 'tablet' | 'responsive'>(() => {
+    return loadStoredData<'phone' | 'tablet' | 'responsive'>('eclectic_device_mode', 'phone');
+  });
+
+  const [docToExtractForPow, setDocToExtractForPow] = useState<DocumentViewerAsset | null>(null);
 
   // Domain Collections with Persistence
   const [stages, setStages] = useState<POWStage[]>(() => {
@@ -127,8 +181,26 @@ export function App() {
     return loadStoredData<InventoryItem[]>('eclectic_inventory', INITIAL_INVENTORY);
   });
 
-  const [deliveries, setDeliveries] = useState<DeliveryRecord[]>(() => {
-    return loadStoredData<DeliveryRecord[]>('eclectic_deliveries', INITIAL_DELIVERIES);
+  const [deliveries, setDeliveries] = useState(() => {
+    return loadStoredData('eclectic_deliveries', [
+      {
+        id: 'del-001',
+        materialId: 'mat-001',
+        materialName: 'Dangote 42.5R Portland Cement',
+        quantity: 300,
+        unit: 'bags',
+        supplier: 'BuildWell Supplies Ltd',
+        driverName: 'Ibrahim Lawal',
+        vehiclePlate: 'ABC-458-XY',
+        deliveryNoteNumber: 'DN-99428',
+        waybillNumber: 'WB-7721',
+        destinationLocation: 'Plot 42, Central Block A, Garki II',
+        expectedDate: '2026-08-16',
+        status: 'DISPATCHED' as const,
+        receivedBy: '',
+        qualityCheckPassed: false,
+      },
+    ]);
   });
 
   const [sidapAssessments, setSidapAssessments] = useState<SidapAssessment[]>(() => {
@@ -148,7 +220,7 @@ export function App() {
   });
 
   const [defectRuns, setDefectRuns] = useState<DefectDetectionRun[]>(() => {
-    return loadStoredData<DefectDetectionRun[]>('eclectic_defect_runs', INITIAL_DEFECT_RUNS);
+    return loadStoredData<DefectDetectionRun[]>('eclectic_defects', INITIAL_DEFECT_RUNS);
   });
 
   const [dailyLogs, setDailyLogs] = useState<DailySiteLog[]>(() => {
@@ -159,14 +231,19 @@ export function App() {
     return loadStoredData<DocumentViewerAsset[]>('eclectic_documents', INITIAL_DOCUMENT_ASSETS);
   });
 
+  // Save deviceMode to localStorage
+  useEffect(() => {
+    saveStoredData('eclectic_device_mode', deviceMode);
+  }, [deviceMode]);
+
   // Sync to localStorage
+  useEffect(() => {
+    if (currentUser) saveStoredData('eclectic_current_user', currentUser);
+  }, [currentUser]);
+
   useEffect(() => {
     saveStoredData('eclectic_projects', projects);
   }, [projects]);
-
-  useEffect(() => {
-    saveStoredData('eclectic_current_project_id', currentProject?.id || null);
-  }, [currentProject]);
 
   useEffect(() => {
     saveStoredData('eclectic_stages', stages);
@@ -205,7 +282,7 @@ export function App() {
   }, [purchaseOrders]);
 
   useEffect(() => {
-    saveStoredData('eclectic_defect_runs', defectRuns);
+    saveStoredData('eclectic_defects', defectRuns);
   }, [defectRuns]);
 
   useEffect(() => {
@@ -216,241 +293,210 @@ export function App() {
     saveStoredData('eclectic_documents', documents);
   }, [documents]);
 
-  const handleAddDocument = (newDoc: DocumentViewerAsset) => {
-    setDocuments((prev) => [newDoc, ...prev]);
-  };
-
-  // Auth Handlers
+  // Handler for User Login / Logout
   const handleLogin = (user: User) => {
     setCurrentUser(user);
-    saveStoredData('eclectic_auth_user', user);
-    setUsers((prev) => {
-      if (!prev.some((u) => u.id === user.id)) {
-        const updated = [user, ...prev];
-        saveStoredData('eclectic_all_users', updated);
-        return updated;
-      }
-      return prev;
-    });
-    confetti({ particleCount: 50, spread: 70 });
   };
 
   const handleLogout = () => {
     triggerHaptic(30);
-    removeStoredData('eclectic_auth_user');
     setCurrentUser(null);
+    localStorage.removeItem('eclectic_current_user');
   };
 
-  // Project Creation Handler
-  const handleCreateProject = (newProject: Project) => {
-    setProjects((prev) => [newProject, ...prev]);
-    setCurrentProject(newProject);
+  // Handlers for App Actions
+  const handleCreateProject = (newProjectData: Partial<Project>) => {
+    const newProj: Project = {
+      id: 'proj-' + Date.now(),
+      name: newProjectData.name || 'New Construction Project',
+      code: newProjectData.code || 'ECP-' + Math.floor(1000 + Math.random() * 9000),
+      client: newProjectData.client || 'Private Client',
+      location: newProjectData.location || 'Site Location',
+      city: newProjectData.city || 'Abuja FCT',
+      coordinates: newProjectData.coordinates || { lat: 9.0765, lng: 7.3986 },
+      budget: Number(newProjectData.budget) || 150000000,
+      spent: 0,
+      startDate: newProjectData.startDate || new Date().toISOString().slice(0, 10),
+      targetCompletionDate:
+        newProjectData.targetCompletionDate ||
+        new Date(Date.now() + 180 * 86400000).toISOString().slice(0, 10),
+      status: 'ACTIVE',
+      progress: 0,
+      cpmStatus: 'ON_TRACK',
+      projectType: newProjectData.projectType || 'RESIDENTIAL',
+      siteEngineer: currentUser?.name || 'Lead Engineer',
+      totalTasks: 0,
+      completedTasks: 0,
+      activeDefects: 0,
+      creatorId: currentUser?.id,
+      creatorName: currentUser?.name,
+    };
 
-    // Auto-generate standard construction stages for the new project
-    const defaultStages: POWStage[] = [
-      {
-        id: 'stage-sub-' + Date.now(),
-        projectId: newProject.id,
-        stageNumber: 1,
-        name: 'Substructure & Foundation',
-        description: 'Site excavation, blinding, foundation footing, and raft slab casting.',
-        plannedDurationDays: 30,
-        status: 'ACTIVE',
-        progress: 10,
-        startDate: newProject.startDate,
-        endDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
-        isCritical: true,
-      },
-      {
-        id: 'stage-sup-' + Date.now(),
-        projectId: newProject.id,
-        stageNumber: 2,
-        name: 'Superstructure Framing',
-        description: 'Reinforced concrete columns, suspended beams, and deck slab casting.',
-        plannedDurationDays: 45,
-        status: 'PENDING',
-        progress: 0,
-        startDate: new Date(Date.now() + 31 * 86400000).toISOString().slice(0, 10),
-        endDate: new Date(Date.now() + 75 * 86400000).toISOString().slice(0, 10),
-        isCritical: true,
-      },
-      {
-        id: 'stage-blk-' + Date.now(),
-        projectId: newProject.id,
-        stageNumber: 3,
-        name: 'Blockwork & Wall Enclosure',
-        description: '9-inch and 6-inch vibro-compressed sandcrete masonry partitions.',
-        plannedDurationDays: 35,
-        status: 'PENDING',
-        progress: 0,
-        startDate: new Date(Date.now() + 76 * 86400000).toISOString().slice(0, 10),
-        endDate: new Date(Date.now() + 110 * 86400000).toISOString().slice(0, 10),
-        isCritical: false,
-      },
-      {
-        id: 'stage-mep-' + Date.now(),
-        projectId: newProject.id,
-        stageNumber: 4,
-        name: 'MEP Services & Roof Covering',
-        description: 'First-fix electrical piping, plumbing conduits, and aluminum stone-coated roofing.',
-        plannedDurationDays: 40,
-        status: 'PENDING',
-        progress: 0,
-        startDate: new Date(Date.now() + 111 * 86400000).toISOString().slice(0, 10),
-        endDate: new Date(Date.now() + 150 * 86400000).toISOString().slice(0, 10),
-        isCritical: true,
-      },
-      {
-        id: 'stage-fin-' + Date.now(),
-        projectId: newProject.id,
-        stageNumber: 5,
-        name: 'Finishes, Plastering & Handover',
-        description: 'Wall screeding, POP ceilings, vitrified tiling, sanitary fixtures, and LASBCA signoff.',
-        plannedDurationDays: 30,
-        status: 'PENDING',
-        progress: 0,
-        startDate: new Date(Date.now() + 151 * 86400000).toISOString().slice(0, 10),
-        endDate: newProject.targetCompletionDate,
-        isCritical: false,
-      },
-    ];
-
-    setStages(defaultStages);
+    setProjects((prev) => [newProj, ...prev]);
+    setCurrentProject(newProj);
   };
 
-  // Domain Handlers
-  const handleUpdateTaskStatus = (taskId: string, newStatus: Task['status']) => {
-    triggerHaptic('light');
+  const handleAddTask = (newTask: Omit<Task, 'id'> | Task) => {
+    const taskWithId: Task = 'id' in newTask ? newTask : {
+      ...newTask,
+      id: 'task-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+    };
+    setTasks((prev) => [taskWithId, ...prev]);
+  };
+
+  const handleUpdateTaskStatus = (taskId: string, status: Task['status']) => {
     setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
+      prev.map((t) => (t.id === taskId ? { ...t, status } : t))
     );
   };
 
-  const handleAddTask = (newTask: Omit<Task, 'id'>) => {
-    triggerHaptic('medium');
-    const task: Task = {
-      ...newTask,
-      id: 'task-' + Date.now(),
-    };
-    setTasks((prev) => [task, ...prev]);
+  const handleImportSchedule = (newStages: POWStage[], newTasks: Task[]) => {
+    if (newStages.length > 0) {
+      setStages(newStages);
+    }
+    if (newTasks.length > 0) {
+      setTasks(newTasks);
+    }
+    setActiveTab('POW');
   };
 
   const handleAddReceipt = (newReceipt: Receipt) => {
-    triggerHaptic('medium');
     setReceipts((prev) => [newReceipt, ...prev]);
-    // Also update project spent amount
     if (currentProject) {
-      const updatedSpent = (currentProject.spent || 0) + newReceipt.totalAmount;
-      const updatedProject = { ...currentProject, spent: updatedSpent };
-      setCurrentProject(updatedProject);
-      setProjects((prev) =>
-        prev.map((p) => (p.id === currentProject.id ? updatedProject : p))
+      setCurrentProject((prev) =>
+        prev ? { ...prev, spent: prev.spent + newReceipt.totalAmount } : null
       );
     }
   };
 
   const handleReceiveDelivery = (deliveryId: string) => {
-    triggerHaptic('light');
     setDeliveries((prev) =>
-      prev.map((d) => (d.id === deliveryId ? { ...d, qualityCheck: 'PASSED' } : d))
+      prev.map((d: any) =>
+        d.id === deliveryId
+          ? {
+              ...d,
+              status: 'DELIVERED',
+              receivedBy: currentUser?.name || 'Site Foreman',
+              qualityCheckPassed: true,
+            }
+          : d
+      )
     );
   };
 
-  const handleAddSidapAssessment = (ass: SidapAssessment) => {
-    triggerHaptic('medium');
-    setSidapAssessments((prev) => [ass, ...prev]);
+  const handleAddSidapAssessment = (assessment: SidapAssessment) => {
+    setSidapAssessments((prev) => [assessment, ...prev]);
   };
 
-  const handleCreatePurchaseOrder = (po: PurchaseOrder) => {
-    triggerHaptic('medium');
-    setPurchaseOrders((prev) => [po, ...prev]);
+  const handleCreatePurchaseOrder = (order: PurchaseOrder) => {
+    setPurchaseOrders((prev) => [order, ...prev]);
   };
 
-  const handleAddProduct = (prod: MarketplaceProduct) => {
-    triggerHaptic('medium');
-    setProducts((prev) => [prod, ...prev]);
+  const handleAddProduct = (product: MarketplaceProduct) => {
+    setProducts((prev) => [product, ...prev]);
   };
 
   const handleAddVendor = (vendor: MarketplaceVendor) => {
-    triggerHaptic('medium');
     setVendors((prev) => [vendor, ...prev]);
   };
 
   const handleAddDefectRun = (run: DefectDetectionRun) => {
-    triggerHaptic('medium');
     setDefectRuns((prev) => [run, ...prev]);
   };
 
-  const handleAddSiteLogEntry = (entry: SiteLogEntry) => {
-    triggerHaptic('medium');
+  const handleAddSiteLogEntry = (entry: any) => {
     setDailyLogs((prev) => {
-      if (prev.length === 0) {
-        const newDailyLog: DailySiteLog = {
-          id: 'log-' + new Date().toISOString().slice(0, 10),
-          projectId: currentProject?.id || 'proj-main',
-          date: new Date().toISOString().slice(0, 10),
-          weather: { condition: 'SUNNY', tempCelsius: 30, impactOnWork: 'NONE' },
-          manpowerHeadcount: [],
-          equipmentOnSite: [],
-          workExecutedSummary: entry.content,
-          entries: [entry],
-          photosCount: 0,
-          defectsCount: 0,
-          merkleDailyRootHash: entry.signatureHash || '',
-          isClosedAndCertified: false,
-        };
-        return [newDailyLog];
-      }
-      return [
-        {
-          ...prev[0],
-          entries: [entry, ...prev[0].entries],
-        },
-        ...prev.slice(1),
-      ];
+      if (prev.length === 0) return prev;
+      const updated = {
+        ...prev[0],
+        entries: [entry, ...prev[0].entries],
+      };
+      return [updated, ...prev.slice(1)];
     });
+  };
+
+  const handleAddDocument = (doc: DocumentViewerAsset) => {
+    setDocuments((prev) => [doc, ...prev]);
+  };
+
+  const handleUpdateDocument = (updatedDoc: DocumentViewerAsset) => {
+    setDocuments((prev) =>
+      prev.map((d) => (d.id === updatedDoc.id ? updatedDoc : d))
+    );
+  };
+
+  const handleDeleteDocument = (docId: string) => {
+    setDocuments((prev) => prev.filter((d) => d.id !== docId));
   };
 
   const handleUpdateInstructionStatus = (
     entryId: string,
-    status: NonNullable<SiteLogEntry['instructionStatus']>
+    status: 'OPEN' | 'ACKNOWLEDGED' | 'ACTIONED' | 'CLOSED'
   ) => {
-    triggerHaptic('light');
     setDailyLogs((prev) => {
       if (prev.length === 0) return prev;
-      return [
-        {
-          ...prev[0],
-          entries: prev[0].entries.map((e) =>
-            e.id === entryId ? { ...e, instructionStatus: status } : e
-          ),
-        },
-        ...prev.slice(1),
-      ];
+      const updatedEntries = prev[0].entries.map((e) =>
+        e.id === entryId ? { ...e, status } : e
+      );
+      return [{ ...prev[0], entries: updatedEntries }, ...prev.slice(1)];
     });
   };
 
-  // If user is not authenticated, render Login Page
+  // If unauthenticated, present Login experience
   if (!currentUser) {
     return <LoginPage onLogin={handleLogin} />;
   }
 
-  const currentDailyLog = dailyLogs[0] || null;
-  const pendingTasksCount = tasks.filter((t) => t.status !== 'COMPLETED').length;
   const activeDefectsCount = defectRuns.reduce(
-    (sum, run) => sum + run.defectsDetected.filter((d) => d.status !== 'RESOLVED').length,
+    (count, r) => count + (r.defectsDetected || []).filter((d) => d.status === 'DETECTED').length,
     0
   );
-  const openInstructionsCount = currentDailyLog
-    ? currentDailyLog.entries.filter(
-        (e) => e.type === 'INSTRUCTION' && (e.instructionStatus === 'OPEN' || e.instructionStatus === 'ACKNOWLEDGED')
-      ).length
-    : 0;
 
-  // Inner Workspace rendering
+  const pendingTasksCount = tasks.filter(
+    (t) => t.status === 'PENDING' || t.status === 'IN_PROGRESS'
+  ).length;
+
+  const currentDailyLog = dailyLogs[0] || null;
+  const openInstructionsCount =
+    currentDailyLog?.entries.filter(
+      (e) => e.type === 'INSTRUCTION' && e.instructionStatus !== 'CLOSED'
+    ).length || 0;
+
+  const MODULE_NAV_LIST: Array<{ id: NavigationTab; name: string; number: number }> = [
+    { id: 'OVERVIEW', name: 'Overview', number: 1 },
+    { id: 'POW', name: 'Program of Works (CPM)', number: 2 },
+    { id: 'TASKS', name: 'Tasks & Site Work', number: 3 },
+    { id: 'FINANCE', name: 'Finance & Receipts', number: 4 },
+    { id: 'INVENTORY', name: 'Inventory & Deliveries', number: 5 },
+    { id: 'SIDAP', name: 'SIDAP Feasibility', number: 6 },
+    { id: 'MARKETPLACE', name: 'Materials Marketplace', number: 7 },
+    { id: 'DEFECTS', name: 'AI Defect Detection', number: 8 },
+    { id: 'SITELOG', name: 'Site Log & Signatures', number: 9 },
+    { id: 'DOCUMENTS', name: 'Document Hub & CAD', number: 10 },
+    { id: 'CATALOG', name: 'Photos & Catalog', number: 11 },
+    { id: 'TEAM', name: 'Project Team & RBAC', number: 12 },
+  ];
+
+  const currentModuleIndex = Math.max(0, MODULE_NAV_LIST.findIndex((m) => m.id === activeTab));
+
+  const handleNavPrev = () => {
+    if (currentModuleIndex > 0) {
+      triggerHaptic(20);
+      setActiveTab(MODULE_NAV_LIST[currentModuleIndex - 1].id);
+    }
+  };
+
+  const handleNavNext = () => {
+    if (currentModuleIndex < MODULE_NAV_LIST.length - 1) {
+      triggerHaptic(20);
+      setActiveTab(MODULE_NAV_LIST[currentModuleIndex + 1].id);
+    }
+  };
+
+  // Workspace Layout Renderer
   const renderWorkspace = (isPhoneLayout: boolean) => (
-    <div className="flex-1 flex flex-col min-h-0 bg-[#F8FAFC] relative overflow-hidden">
-      {/* Top Header */}
+    <div className="flex flex-col flex-1 h-full overflow-hidden bg-[#FDFCFB]">
+      {/* Top Professional Header */}
       <Header
         currentProject={currentProject}
         allProjects={projects}
@@ -465,7 +511,66 @@ export function App() {
         onOpenInstallModal={() => setShowInstallModal(true)}
         onOpenCreateProject={() => setShowCreateProjectModal(true)}
         onLogout={handleLogout}
+        onOpenLookahead={() => setShowLookaheadModal(true)}
+        upcomingTasksCount={tasks.filter((t) => t.status !== 'COMPLETED').length}
       />
+
+      {/* Global Quick Navigation Bar */}
+      <div className="bg-white border-b border-stone-200 px-3 py-1.5 flex items-center justify-between gap-2 text-xs shrink-0 shadow-2xs">
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={handleNavPrev}
+            disabled={currentModuleIndex === 0}
+            className="px-2.5 py-1 bg-[#FAF8F5] hover:bg-white text-stone-800 disabled:opacity-30 border border-stone-300 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+            title="Previous Module"
+          >
+            <span>← Prev</span>
+          </button>
+
+          <button
+            onClick={handleNavNext}
+            disabled={currentModuleIndex === MODULE_NAV_LIST.length - 1}
+            className="px-2.5 py-1 bg-stone-900 hover:bg-stone-800 text-white disabled:opacity-30 border border-stone-900 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+            title="Next Module"
+          >
+            <span>Next →</span>
+          </button>
+        </div>
+
+        {/* Quick Module Dropdown Switcher */}
+        <div className="flex items-center gap-1.5 overflow-x-auto">
+          <span className="text-[11px] text-stone-500 font-bold hidden sm:inline">Module:</span>
+          <select
+            value={activeTab}
+            onChange={(e) => {
+              triggerHaptic(20);
+              setActiveTab(e.target.value as NavigationTab);
+            }}
+            className="px-2 py-1 bg-[#FAF8F5] border border-stone-300 font-bold text-stone-900 text-xs cursor-pointer truncate max-w-[180px] sm:max-w-[260px]"
+          >
+            {MODULE_NAV_LIST.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.number}. {m.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Quick Jump to Overview */}
+        <button
+          onClick={() => {
+            triggerHaptic(20);
+            setActiveTab('OVERVIEW');
+          }}
+          className={`px-2 py-1 text-xs font-bold border transition-colors cursor-pointer ${
+            activeTab === 'OVERVIEW'
+              ? 'bg-stone-900 text-white border-stone-900'
+              : 'bg-[#FAF8F5] text-stone-700 hover:bg-white border-stone-300'
+          }`}
+        >
+          ⌂ Home
+        </button>
+      </div>
 
       <div className="flex-1 flex overflow-hidden">
         {/* Full sidebar is visible on desktop / tablet mode if not phone */}
@@ -480,115 +585,180 @@ export function App() {
         )}
 
         {/* Main Content Workspace Area */}
-        <main className={`flex-1 overflow-y-auto w-full ${isPhoneLayout ? 'p-3 pb-24' : 'p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto'}`}>
+        <main className={`flex-1 overflow-y-auto w-full relative bg-[#FDFCFB] ${isPhoneLayout ? 'p-3 pb-24' : 'p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto'}`}>
           {activeTab === 'OVERVIEW' && (
-            <ProjectOverview
-              project={currentProject}
-              stages={stages}
-              tasks={tasks}
-              defectRuns={defectRuns}
-              dailyLogs={dailyLogs}
-              onNavigate={setActiveTab}
-              onOpenCreateProject={() => setShowCreateProjectModal(true)}
-            />
+            <div className="relative z-10">
+              <ConstructionWatermark type="overview" opacity={0.06} />
+              <ProjectOverview
+                project={currentProject}
+                stages={stages}
+                tasks={tasks}
+                defectRuns={defectRuns}
+                dailyLogs={dailyLogs}
+                onNavigate={setActiveTab}
+                onOpenCreateProject={() => setShowCreateProjectModal(true)}
+              />
+            </div>
           )}
 
           {activeTab === 'POW' && (
-            <ProgramOfWorksView
-              project={currentProject || {
-                id: 'proj-new',
-                name: 'New Project Schedule',
-                code: 'ECP-SITE',
-                client: 'Private Client',
-                location: 'Lagos',
-                city: 'Lagos',
-                coordinates: { lat: 6.5244, lng: 3.3792 },
-                budget: 0,
-                spent: 0,
-                startDate: new Date().toISOString().slice(0, 10),
-                targetCompletionDate: new Date(Date.now() + 180 * 86400000).toISOString().slice(0, 10),
-                status: 'ACTIVE',
-                progress: 0,
-                cpmStatus: 'ON_TRACK',
-                projectType: 'RESIDENTIAL',
-                siteEngineer: currentUser.name,
-                totalTasks: tasks.length,
-                completedTasks: tasks.filter((t) => t.status === 'COMPLETED').length,
-                activeDefects: 0,
-              }}
-              stages={stages}
-              tasks={tasks}
-              onUpdateTaskStatus={handleUpdateTaskStatus}
-              onAddTask={handleAddTask}
-            />
+            <div className="relative z-10">
+              <ConstructionWatermark type="pow" opacity={0.06} />
+              <ProgramOfWorksView
+                project={currentProject || {
+                  id: 'proj-new',
+                  name: 'New Project Schedule',
+                  code: 'ECP-SITE',
+                  client: 'Private Client',
+                  location: 'Site Location',
+                  city: 'Federal Capital Territory / State',
+                  coordinates: { lat: 9.0765, lng: 7.3986 },
+                  budget: 0,
+                  spent: 0,
+                  startDate: new Date().toISOString().slice(0, 10),
+                  targetCompletionDate: new Date(Date.now() + 180 * 86400000).toISOString().slice(0, 10),
+                  status: 'ACTIVE',
+                  progress: 0,
+                  cpmStatus: 'ON_TRACK',
+                  projectType: 'RESIDENTIAL',
+                  siteEngineer: currentUser.name,
+                  totalTasks: tasks.length,
+                  completedTasks: tasks.filter((t) => t.status === 'COMPLETED').length,
+                  activeDefects: 0,
+                }}
+                stages={stages}
+                tasks={tasks}
+                onUpdateTaskStatus={handleUpdateTaskStatus}
+                onAddTask={handleAddTask}
+                onImportSchedule={handleImportSchedule}
+                initialDocumentToExtract={docToExtractForPow}
+                onClearInitialDoc={() => setDocToExtractForPow(null)}
+                onNavigatePrev={handleNavPrev}
+                onNavigateNext={handleNavNext}
+              />
+            </div>
           )}
 
           {activeTab === 'TASKS' && (
-            <TasksAndWorkView
-              tasks={tasks}
-              onUpdateTaskStatus={handleUpdateTaskStatus}
-              currentUserRole={currentUser.role}
-              onAddTask={handleAddTask}
-            />
+            <div className="relative z-10">
+              <ConstructionWatermark type="tasks" opacity={0.06} />
+              <TasksAndWorkView
+                tasks={tasks}
+                onUpdateTaskStatus={handleUpdateTaskStatus}
+                currentUserRole={currentUser.role}
+                onAddTask={handleAddTask}
+              />
+            </div>
           )}
 
           {activeTab === 'FINANCE' && (
-            <FinanceReceiptsView
-              project={currentProject}
-              receipts={receipts}
-              onAddReceipt={handleAddReceipt}
-            />
+            <div className="relative z-10">
+              <ConstructionWatermark type="finance" opacity={0.06} />
+              <FinanceReceiptsView
+                project={currentProject}
+                receipts={receipts}
+                onAddReceipt={handleAddReceipt}
+              />
+            </div>
           )}
 
           {activeTab === 'INVENTORY' && (
-            <InventoryDeliveriesView
-              materials={materials}
-              deliveries={deliveries}
-              onNavigateToMarketplace={() => setActiveTab('MARKETPLACE')}
-              onReceiveDelivery={handleReceiveDelivery}
-            />
+            <div className="relative z-10">
+              <ConstructionWatermark type="inventory" opacity={0.06} />
+              <InventoryDeliveriesView
+                materials={materials}
+                deliveries={deliveries as any}
+                onNavigateToMarketplace={() => setActiveTab('MARKETPLACE')}
+                onReceiveDelivery={handleReceiveDelivery}
+              />
+            </div>
           )}
 
           {activeTab === 'SIDAP' && (
-            <SidapModule
-              assessments={sidapAssessments}
-              onAddAssessment={handleAddSidapAssessment}
-            />
+            <div className="relative z-10">
+              <ConstructionWatermark type="sidap" opacity={0.06} />
+              <SidapModule
+                assessments={sidapAssessments}
+                onAddAssessment={handleAddSidapAssessment}
+              />
+            </div>
           )}
 
           {activeTab === 'MARKETPLACE' && (
-            <MarketplaceModule
-              products={products}
-              vendors={vendors}
-              purchaseOrders={purchaseOrders}
-              onCreatePurchaseOrder={handleCreatePurchaseOrder}
-              onAddProduct={handleAddProduct}
-              onAddVendor={handleAddVendor}
-            />
+            <div className="relative z-10">
+              <ConstructionWatermark type="marketplace" opacity={0.06} />
+              <MarketplaceModule
+                products={products}
+                vendors={vendors}
+                purchaseOrders={purchaseOrders}
+                onCreatePurchaseOrder={handleCreatePurchaseOrder}
+                onAddProduct={handleAddProduct}
+                onAddVendor={handleAddVendor}
+              />
+            </div>
           )}
 
           {activeTab === 'DEFECTS' && (
-            <DefectDetectionModule
-              defectRuns={defectRuns}
-              onAddDefectRun={handleAddDefectRun}
-              onGenerateCorrectionTask={(task) => {
-                handleAddTask(task);
-                setActiveTab('TASKS');
-              }}
-            />
+            <div className="relative z-10">
+              <ConstructionWatermark type="defects" opacity={0.06} />
+              <DefectDetectionModule
+                defectRuns={defectRuns}
+                onAddDefectRun={handleAddDefectRun}
+                onGenerateCorrectionTask={(task) => {
+                  handleAddTask(task);
+                  setActiveTab('TASKS');
+                }}
+              />
+            </div>
           )}
 
           {activeTab === 'SITELOG' && (
-            <SiteLogSignaturesModule
-              dailyLog={currentDailyLog}
-              currentUser={currentUser}
-              onAddEntry={handleAddSiteLogEntry}
-              onUpdateInstructionStatus={handleUpdateInstructionStatus}
-            />
+            <div className="relative z-10">
+              <ConstructionWatermark type="sitelog" opacity={0.06} />
+              <SiteLogSignaturesModule
+                dailyLog={currentDailyLog}
+                currentUser={currentUser}
+                onAddEntry={handleAddSiteLogEntry}
+                onUpdateInstructionStatus={handleUpdateInstructionStatus}
+              />
+            </div>
           )}
 
           {activeTab === 'DOCUMENTS' && (
-            <DocumentViewersHub documents={documents} onAddDocument={handleAddDocument} />
+            <div className="relative z-10">
+              <ConstructionWatermark type="documents" opacity={0.06} />
+              <DocumentViewersHub
+                documents={documents}
+                onAddDocument={handleAddDocument}
+                onUpdateDocument={handleUpdateDocument}
+                onDeleteDocument={handleDeleteDocument}
+                onExtractPowFromDoc={(doc) => {
+                  setDocToExtractForPow(doc);
+                  setActiveTab('POW');
+                }}
+              />
+            </div>
+          )}
+
+          {activeTab === 'CATALOG' && (
+            <div className="relative z-10">
+              <ConstructionWatermark type="documents" opacity={0.06} />
+              <SitePhotosAndCatalogModule
+                project={currentProject || projects[0]}
+                currentUser={currentUser}
+              />
+            </div>
+          )}
+
+          {activeTab === 'TEAM' && (
+            <div className="relative z-10">
+              <ConstructionWatermark type="overview" opacity={0.06} />
+              <ProjectTeamView
+                project={currentProject || projects[0]}
+                currentUser={currentUser}
+                allUsers={users}
+              />
+            </div>
           )}
         </main>
       </div>
@@ -611,68 +781,82 @@ export function App() {
   );
 
   return (
-    <div className="min-h-screen w-full bg-slate-950 flex flex-col items-center justify-center font-sans antialiased selection:bg-amber-400 selection:text-slate-950 overflow-x-hidden">
-      {/* Device Mode Switcher Banner (Floating at top for easy desktop testing) */}
-      <div className="w-full bg-slate-900 border-b border-slate-800 px-4 py-2 flex items-center justify-between z-30 shrink-0">
+    <div className="min-h-screen w-full bg-[#FAF8F5] flex flex-col items-center justify-center font-sans antialiased selection:bg-stone-200 selection:text-stone-900 overflow-x-hidden">
+      {/* Device Mode Switcher Banner (Only shown on wide desktop screens for testing preview) */}
+      <div className="w-full bg-white border-b border-stone-200 px-4 py-2 hidden md:flex items-center justify-between z-30 shrink-0">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-md bg-amber-400 text-slate-950 flex items-center justify-center font-bold text-xs">
-            <Smartphone className="w-3.5 h-3.5" />
+          <div className="w-6 h-6 bg-stone-900 text-[#FAF8F5] flex items-center justify-center font-bold text-xs">
+            <Building2 className="w-3.5 h-3.5" />
           </div>
-          <span className="text-xs font-bold text-white tracking-tight">Android Mobile Edition</span>
-          <span className="hidden sm:inline-block text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
-            PWA Standalone Ready
+          <span className="text-xs font-bold text-stone-900 tracking-tight">Eclectic Companion Pro</span>
+          <span className="hidden sm:inline-block text-[10px] px-1.5 py-0.5 bg-[#FAF8F5] text-stone-700 font-mono border border-stone-300">
+            Field Engineering System
           </span>
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Quick Lookahead Trigger */}
+          <button
+            onClick={() => {
+              triggerHaptic(20);
+              setShowLookaheadModal(true);
+            }}
+            className="px-2.5 py-1 bg-[#FAF8F5] hover:bg-white text-stone-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-stone-300 shadow-2xs"
+          >
+            <Bell className="w-3.5 h-3.5 text-stone-700" />
+            <span>Lookahead & Dispatches</span>
+          </button>
+
           {/* Quick Create Project Button */}
           <button
             onClick={() => setShowCreateProjectModal(true)}
-            className="px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-lg text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+            className="px-2.5 py-1 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer border border-stone-900 shadow-2xs"
           >
             <Plus className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">+ New Project</span>
           </button>
 
-          <div className="flex items-center bg-slate-800 p-1 rounded-lg border border-slate-700">
+          <div className="flex items-center bg-[#FAF8F5] p-0.5 border border-stone-300">
             <button
               onClick={() => {
                 triggerHaptic(20);
                 setDeviceMode('phone');
               }}
-              className={`px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                 deviceMode === 'phone'
-                  ? 'bg-amber-400 text-slate-950 shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-white text-stone-900 shadow-2xs border border-stone-300 font-bold'
+                  : 'text-stone-600 hover:text-stone-900'
               }`}
             >
               <Smartphone className="w-3 h-3" />
-              <span>Pixel 8</span>
+              <span>Mobile Phone</span>
             </button>
             <button
               onClick={() => {
                 triggerHaptic(20);
                 setDeviceMode('tablet');
               }}
-              className={`px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                 deviceMode === 'tablet'
-                  ? 'bg-amber-400 text-slate-950 shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-white text-stone-900 shadow-2xs border border-stone-300 font-bold'
+                  : 'text-stone-600 hover:text-stone-900'
               }`}
             >
-              <span>Galaxy Tab</span>
+              <Tablet className="w-3 h-3" />
+              <span>Tablet</span>
             </button>
             <button
               onClick={() => {
                 triggerHaptic(20);
                 setDeviceMode('responsive');
               }}
-              className={`px-2.5 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
                 deviceMode === 'responsive'
-                  ? 'bg-amber-400 text-slate-950 shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-white text-stone-900 shadow-2xs border border-stone-300 font-bold'
+                  : 'text-stone-600 hover:text-stone-900'
               }`}
             >
+              <Monitor className="w-3 h-3" />
               <span>Full Screen</span>
             </button>
           </div>
@@ -682,63 +866,51 @@ export function App() {
               triggerHaptic(30);
               setShowInstallModal(true);
             }}
-            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-amber-400 border border-amber-400/30 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-2.5 py-1 bg-[#FAF8F5] hover:bg-white text-stone-800 border border-stone-300 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Download className="w-3 h-3" />
-            <span className="hidden md:inline">Install Android App</span>
+            <span className="hidden md:inline">Install App</span>
           </button>
         </div>
       </div>
 
-      {/* Android Device Canvas Presentation */}
-      <div className="flex-1 w-full flex items-center justify-center p-0 md:p-6 overflow-hidden">
+      {/* Presentation Canvas */}
+      <div className="flex-1 w-full flex items-center justify-center p-0 md:p-4 overflow-hidden h-full">
         {deviceMode === 'phone' && (
-          /* Android Flagship Phone Frame */
-          <div className="w-full max-w-[420px] h-[92vh] max-h-[890px] bg-slate-950 rounded-[44px] p-3 shadow-2xl border-[6px] border-slate-800 ring-1 ring-slate-700/50 flex flex-col relative overflow-hidden">
-            {/* Front Camera Punch-hole Cutout */}
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-black border-2 border-slate-800 z-50 flex items-center justify-center pointer-events-none">
-              <div className="w-1.5 h-1.5 rounded-full bg-slate-900" />
-            </div>
-
-            {/* Inner Phone Screen */}
-            <div className="w-full h-full rounded-[34px] overflow-hidden flex flex-col bg-[#F8FAFC] relative shadow-inner">
+          <div className="w-full md:max-w-[420px] h-full md:h-[92vh] md:max-h-[890px] bg-white border border-stone-300 shadow-xl flex flex-col relative overflow-hidden">
+            <div className="w-full h-full overflow-hidden flex flex-col bg-[#FDFCFB] relative">
               <AndroidStatusBar />
               {renderWorkspace(true)}
-
-              {/* Android Navigation Bar Pill */}
-              <div className="w-full h-4 bg-slate-900 flex items-center justify-center shrink-0 z-50">
-                <div className="w-32 h-1 bg-slate-500 rounded-full" />
-              </div>
             </div>
           </div>
         )}
 
         {deviceMode === 'tablet' && (
-          /* Android Tablet Frame */
-          <div className="w-full max-w-[860px] h-[90vh] max-h-[920px] bg-slate-950 rounded-[36px] p-3.5 shadow-2xl border-[6px] border-slate-800 ring-1 ring-slate-700/50 flex flex-col relative overflow-hidden">
-            {/* Tablet Camera */}
-            <div className="absolute top-5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-black border border-slate-700 z-50 pointer-events-none" />
-
-            <div className="w-full h-full rounded-[26px] overflow-hidden flex flex-col bg-[#F8FAFC] relative">
+          <div className="w-full max-w-[1020px] h-[92vh] max-h-[960px] bg-white border border-stone-300 shadow-xl flex flex-col relative overflow-hidden">
+            <div className="w-full h-full overflow-hidden flex flex-col bg-[#FDFCFB] relative">
               <AndroidStatusBar />
               {renderWorkspace(false)}
-
-              {/* Android Navigation Pill */}
-              <div className="w-full h-4 bg-slate-900 flex items-center justify-center shrink-0 z-50">
-                <div className="w-40 h-1 bg-slate-500 rounded-full" />
-              </div>
             </div>
           </div>
         )}
 
         {deviceMode === 'responsive' && (
-          /* Native Full Screen App */
-          <div className="w-full h-[calc(100vh-45px)] flex flex-col bg-[#F8FAFC] overflow-hidden">
+          <div className="w-full h-full min-h-screen md:h-[calc(100vh-45px)] flex flex-col bg-[#FDFCFB] overflow-hidden">
             <AndroidStatusBar />
             {renderWorkspace(false)}
           </div>
         )}
       </div>
+
+      {/* Lookahead Dispatch & Daily Intelligence Modal */}
+      <LookaheadDispatchModal
+        isOpen={showLookaheadModal}
+        onClose={() => setShowLookaheadModal(false)}
+        project={currentProject || projects[0]}
+        stages={stages}
+        tasks={tasks}
+        inventory={materials}
+      />
 
       {/* Create Project Modal */}
       <CreateProjectModal
@@ -755,115 +927,133 @@ export function App() {
 
       {/* Daily Site Report Modal */}
       {showDailyReportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/60 backdrop-blur-2xs animate-in fade-in duration-200">
           <div
-            className="w-full max-w-2xl bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto space-y-6 animate-in zoom-in-95 duration-100"
+            className="w-full max-w-2xl bg-white border border-stone-300 p-6 shadow-xl max-h-[90vh] overflow-y-auto space-y-6 animate-in zoom-in-95 duration-100"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200">
+            <div className="flex items-center justify-between pb-4 border-b border-stone-200">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs">
-                  <FileText className="w-5 h-5 text-amber-400" />
+                <div className="w-10 h-10 bg-stone-900 text-white flex items-center justify-center shadow-2xs">
+                  <FileText className="w-5 h-5 text-stone-200" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-base">
+                  <h3 className="font-bold text-stone-900 text-base">
                     Compiled Daily Site Report
                   </h3>
-                  <p className="text-xs text-slate-500 font-medium">
+                  <p className="text-xs text-stone-500 font-medium">
                     {currentProject?.name || 'Active Project'} • {currentDailyLog?.date || new Date().toISOString().slice(0, 10)}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowDailyReportModal(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center transition-colors cursor-pointer border border-stone-300"
               >
-                <X className="w-4 h-4" />
+                ✕
               </button>
             </div>
 
             {/* Quick Metrics */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <div className="text-[10px] text-slate-400 uppercase font-bold">Weather</div>
-                <div className="font-bold text-slate-900 mt-0.5">
+              <div className="p-3 bg-[#FAF8F5] border border-stone-200">
+                <div className="text-[10px] text-stone-500 uppercase font-bold">Weather</div>
+                <div className="font-bold text-stone-900 mt-0.5">
                   {currentDailyLog?.weather.condition || 'Clear'}
                 </div>
-                <div className="text-[10px] text-slate-500">
+                <div className="text-[10px] text-stone-500">
                   {currentDailyLog?.weather.tempCelsius || 30}°C
                 </div>
               </div>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <div className="text-[10px] text-slate-400 uppercase font-bold">Artisan Count</div>
-                <div className="font-bold text-slate-900 mt-0.5">
-                  {currentDailyLog?.manpowerHeadcount.reduce((a, b) => a + b.count, 0) || 0} Active
+
+              <div className="p-3 bg-[#FAF8F5] border border-stone-200">
+                <div className="text-[10px] text-stone-500 uppercase font-bold">Headcount</div>
+                <div className="font-bold text-stone-900 mt-0.5">
+                  {currentDailyLog?.manpowerHeadcount.reduce((sum, h) => sum + h.count, 0) || 0} Artisans
                 </div>
-                <div className="text-[10px] text-emerald-600 font-semibold">Tracked On-Site</div>
+                <div className="text-[10px] text-stone-500">Active on Site</div>
               </div>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <div className="text-[10px] text-slate-400 uppercase font-bold">Total Tasks</div>
-                <div className="font-bold text-slate-900 mt-0.5">{tasks.length}</div>
-                <div className="text-[10px] text-slate-500">
-                  {tasks.filter((t) => t.status === 'COMPLETED').length} Done
+
+              <div className="p-3 bg-[#FAF8F5] border border-stone-200">
+                <div className="text-[10px] text-stone-500 uppercase font-bold">Equipment</div>
+                <div className="font-bold text-stone-900 mt-0.5">
+                  {currentDailyLog?.equipmentOnSite.reduce((sum, e) => sum + e.operationalCount, 0) || 0} Plant Units
                 </div>
+                <div className="text-[10px] text-stone-500">Operational</div>
               </div>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <div className="text-[10px] text-slate-400 uppercase font-bold">Active Defects</div>
-                <div className="font-bold text-rose-600 mt-0.5">{activeDefectsCount}</div>
-                <div className="text-[10px] text-slate-500">QA/HSE Items</div>
+
+              <div className="p-3 bg-[#FAF8F5] border border-stone-200">
+                <div className="text-[10px] text-stone-500 uppercase font-bold">Quality QA</div>
+                <div className="font-bold text-stone-900 mt-0.5">
+                  {activeDefectsCount === 0 ? 'Passed' : `${activeDefectsCount} Defects`}
+                </div>
+                <div className="text-[10px] text-stone-500">Verified</div>
               </div>
             </div>
 
-            {/* Work Execution Summary */}
+            {/* Work Executed Summary */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                Work Executed Summary
+              <h4 className="text-xs font-bold uppercase tracking-wider text-stone-600">
+                Summary of Work Executed
               </h4>
-              <p className="text-xs text-slate-700 leading-relaxed bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              <p className="text-xs text-stone-700 leading-relaxed p-3.5 bg-[#FAF8F5] border border-stone-200 font-sans">
                 {currentDailyLog?.workExecutedSummary ||
-                  'Active site operations, quality verification, and engineering signoffs.'}
+                  'No formal site work summary entered for this date.'}
               </p>
             </div>
 
-            {/* Cryptographic Merkle Signatures */}
-            <div className="p-4 bg-slate-900 text-slate-300 rounded-2xl space-y-2 text-xs font-mono">
-              <div className="flex items-center justify-between text-amber-400 font-bold">
-                <span className="flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  <span>SHA-256 Merkle Ledger Signoff</span>
-                </span>
-                <span className="text-emerald-400 text-[10px]">Verified Audit Proof</span>
+            {/* Signed Entries and Instructions */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-stone-600">
+                  Signed Daily Entries ({currentDailyLog?.entries.length || 0})
+                </h4>
               </div>
-              <div className="text-[11px] text-slate-400 truncate">
-                Root: {currentDailyLog?.merkleDailyRootHash || 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'}
+
+              <div className="space-y-2 max-h-56 overflow-y-auto">
+                {currentDailyLog?.entries.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="p-3 bg-[#FAF8F5] border border-stone-200 text-xs flex flex-col gap-1.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-stone-900 flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 text-[10px] font-bold bg-white text-stone-800 border border-stone-300">
+                          {entry.type}
+                        </span>
+                        {entry.authorName} ({entry.authorRole})
+                      </span>
+                      <span className="text-[10px] font-mono text-stone-500">{entry.timestamp ? new Date(entry.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '12:00'}</span>
+                    </div>
+                    <p className="text-stone-700 text-xs">{entry.content}</p>
+                    <div className="text-[10px] font-mono text-stone-500 flex items-center gap-1">
+                      <span>Signature:</span>
+                      <span className="text-stone-800">{entry.signatureHash.substring(0, 16)}...</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
 
-            {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                onClick={() => setShowDailyReportModal(false)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => {
-                  triggerHaptic(50);
-                  confetti({ particleCount: 30, spread: 50 });
-                  setShowDailyReportModal(false);
-                }}
-                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer"
-              >
-                <Download className="w-4 h-4 text-amber-400" />
-                <span>Export Official LASPPPA PDF</span>
-              </button>
+            {/* Merkle Root Seal */}
+            <div className="p-3 bg-stone-900 text-stone-200 flex items-center justify-between text-xs border border-stone-800">
+              <div>
+                <div className="text-[10px] text-stone-400 font-bold uppercase">
+                  SHA-256 Merkle Daily Integrity Root
+                </div>
+                <div className="font-mono text-[11px] text-stone-300 truncate max-w-sm mt-0.5">
+                  {currentDailyLog?.merkleDailyRootHash || 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'}
+                </div>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-1 bg-stone-800 text-stone-200 border border-stone-700">
+                Verified Sealed
+              </span>
             </div>
           </div>
         </div>
       )}
     </div>
   );
-}
+};
 
 export default App;

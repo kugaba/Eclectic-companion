@@ -8,11 +8,14 @@ import {
   DollarSign,
   User,
   CheckCircle2,
-  Layers
+  Layers,
+  Globe,
+  ShieldCheck
 } from 'lucide-react';
 import { Project } from '../../types';
 import confetti from 'canvas-confetti';
 import { triggerHaptic } from '../../utils/haptics';
+import { ALL_NIGERIAN_STATES, getNigerianStateInfo } from '../../data/nigeriaStatesData';
 
 interface CreateProjectModalProps {
   isOpen: boolean;
@@ -28,8 +31,9 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
   const [name, setName] = useState('');
   const [code, setCode] = useState(`ECP-SITE-${new Date().getFullYear()}`);
   const [client, setClient] = useState('');
+  const [selectedState, setSelectedState] = useState('Abuja (FCT)');
+  const [lgaOrCity, setLgaOrCity] = useState('');
   const [location, setLocation] = useState('');
-  const [city, setCity] = useState('Lagos');
   const [budget, setBudget] = useState(50000000);
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
   const [targetCompletionDate, setTargetCompletionDate] = useState(
@@ -40,20 +44,25 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
 
   if (!isOpen) return null;
 
+  const stateInfo = getNigerianStateInfo(selectedState);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
 
     triggerHaptic(50);
 
+    const targetCity = lgaOrCity.trim() || stateInfo.capital;
+    const targetAddress = location.trim() || `${targetCity}, ${selectedState}`;
+
     const newProject: Project = {
       id: 'proj-' + Date.now(),
       name: name.trim(),
       code: code.trim() || `ECP-${Date.now().toString().slice(-4)}`,
       client: client.trim() || 'Private Client',
-      location: location.trim() || 'Lagos State',
-      city: city.trim() || 'Lagos',
-      coordinates: { lat: 6.4674, lng: 3.5852 },
+      location: targetAddress,
+      city: `${targetCity}, ${selectedState}`,
+      coordinates: stateInfo.coordinates || { lat: 9.0765, lng: 7.3986 },
       budget: Number(budget) || 0,
       spent: 0,
       startDate,
@@ -86,7 +95,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900">Create New Project</h2>
-              <p className="text-xs text-slate-500">Initialize your construction site workspace</p>
+              <p className="text-xs text-slate-500">Nationwide site setup across all 36 States & FCT</p>
             </div>
           </div>
           <button
@@ -107,7 +116,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. 5-Bedroom Luxury Duplex Development"
+              placeholder="e.g. Mixed-Use Commercial Complex Development"
               className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-amber-500 focus:bg-white transition-colors"
             />
           </div>
@@ -143,6 +152,82 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
             </div>
           </div>
 
+          {/* Nationwide State & Jurisdiction Selector */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                <Globe className="w-3.5 h-3.5 text-amber-500" />
+                <span>State / Jurisdiction *</span>
+              </label>
+              <select
+                value={selectedState}
+                onChange={(e) => {
+                  setSelectedState(e.target.value);
+                  setLgaOrCity('');
+                }}
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 font-semibold focus:outline-none focus:border-amber-500 focus:bg-white transition-colors"
+              >
+                {ALL_NIGERIAN_STATES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                LGA / City Area
+              </label>
+              {stateInfo.lgas && stateInfo.lgas.length > 0 ? (
+                <select
+                  value={lgaOrCity}
+                  onChange={(e) => setLgaOrCity(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white transition-colors"
+                >
+                  <option value="">{stateInfo.capital} (State Capital)</option>
+                  {stateInfo.lgas.map((lga) => (
+                    <option key={lga} value={lga}>
+                      {lga}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={lgaOrCity}
+                  onChange={(e) => setLgaOrCity(e.target.value)}
+                  placeholder={`e.g. ${stateInfo.capital}`}
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white transition-colors"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Planning authority notification badge */}
+          <div className="p-2.5 bg-slate-100 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="text-[11px] text-slate-700 font-medium">
+                Authority: <strong className="text-slate-900">{stateInfo.planningAuthority.name}</strong> ({stateInfo.planningAuthority.acronym})
+              </span>
+            </div>
+            <span className="text-[10px] text-slate-500 font-mono">{stateInfo.zone} Zone</span>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+              Site Address / Street Name
+            </label>
+            <input
+              type="text"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="e.g. Plot 14, Commercial District, Airport Road"
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white transition-colors"
+            />
+          </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
@@ -152,7 +237,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 type="text"
                 value={client}
                 onChange={(e) => setClient(e.target.value)}
-                placeholder="e.g. Chief Adeleke & Family"
+                placeholder="e.g. Horizon Holdings Ltd"
                 className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white transition-colors"
               />
             </div>
@@ -164,34 +249,7 @@ export const CreateProjectModal: React.FC<CreateProjectModalProps> = ({
                 type="text"
                 value={siteEngineer}
                 onChange={(e) => setSiteEngineer(e.target.value)}
-                placeholder="e.g. Engr. Tobi Adebayo"
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white transition-colors"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                Site Location / Address
-              </label>
-              <input
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="e.g. Plot 8, Admiralty Way, Lekki"
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white transition-colors"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                State / City
-              </label>
-              <input
-                type="text"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="e.g. Lagos"
+                placeholder="e.g. Resident Site Engineer"
                 className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-amber-500 focus:bg-white transition-colors"
               />
             </div>

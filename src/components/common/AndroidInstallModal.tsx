@@ -41,6 +41,74 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({ isOpen
     };
   }, []);
 
+  const handleDownloadIcon = (size: number) => {
+    triggerHaptic('light');
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Background gradient
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0, '#0F172A');
+    grad.addColorStop(1, '#020617');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Blueprint grid
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.1)';
+    ctx.lineWidth = size * 0.005;
+    const step = size / 10;
+    for (let i = step; i < size; i += step) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke();
+    }
+
+    // Outer Hexagon Frame
+    ctx.save();
+    ctx.translate(size / 2, size / 2);
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = size * 0.035;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    const r = size * 0.32;
+    for (let a = 0; a < 6; a++) {
+      const angle = (a * Math.PI) / 3 - Math.PI / 6;
+      const x = r * Math.cos(angle);
+      const y = r * Math.sin(angle);
+      if (a === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    // Tower silhouette
+    ctx.fillStyle = '#38BDF8';
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.14, size * 0.18);
+    ctx.lineTo(0, -size * 0.22);
+    ctx.lineTo(size * 0.14, size * 0.18);
+    ctx.lineTo(size * 0.06, size * 0.18);
+    ctx.lineTo(0, -size * 0.06);
+    ctx.lineTo(-size * 0.06, size * 0.18);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crown Caliper
+    ctx.fillStyle = '#F59E0B';
+    ctx.beginPath();
+    ctx.arc(0, -size * 0.23, size * 0.035, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Trigger instant browser download
+    const link = document.createElement('a');
+    link.download = `icon-${size}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  };
+
   if (!isOpen) return null;
 
   const handleInstallClick = async () => {
@@ -166,8 +234,16 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({ isOpen
           )}
 
           <button
+            onClick={() => handleDownloadIcon(512)}
+            className="py-3 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5 shadow"
+          >
+            <Download className="w-4 h-4" />
+            Download 512x512 Icon (PNG)
+          </button>
+
+          <button
             onClick={onClose}
-            className="py-3 px-5 bg-slate-800/60 hover:bg-slate-800 text-slate-300 font-semibold text-xs rounded-xl transition-colors border border-slate-700"
+            className="py-3 px-4 bg-slate-800/60 hover:bg-slate-800 text-slate-300 font-semibold text-xs rounded-xl transition-colors border border-slate-700"
           >
             Got It
           </button>

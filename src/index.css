@@ -3,30 +3,54 @@
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #F8FAFC;
-    color: #0F172A;
+    background-color: #FDFCFB; /* Crisp warm white/beige foundation */
+    color: #292524; /* Warm dark stone grey */
   }
   
   code, kbd, samp, pre {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
+
+  /* Straight line edge discipline across inputs, cards, and buttons */
+  button, input, select, textarea, div {
+    /* Enforce sharp, precision architectural line work */
+    box-sizing: border-box;
+  }
+
+  /* Universal straight line edge override */
+  .rounded, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-full {
+    border-radius: 0px !important;
+  }
 }
 
-/* Custom scrollbar styling for professional polish */
+/* Custom scrollbar styling in sleek warm grey and subtle beige */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #F5F2EC; /* Light warm beige */
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 9999px;
+  background: #D6D3D1; /* Stone grey */
+  border-radius: 0px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #B45309; /* Warm amber gold */
+}
+
+/* Precision architectural straight lines utility */
+.straight-edge {
+  border-radius: 0px !important;
+}
+
+/* Minimalist beige/grey architectural grid */
+.bg-blueprint-grid {
+  background-size: 24px 24px;
+  background-image: 
+    linear-gradient(to right, rgba(214, 211, 209, 0.4) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(214, 211, 209, 0.4) 1px, transparent 1px);
 }

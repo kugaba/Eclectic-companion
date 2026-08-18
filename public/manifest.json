@@ -1,5 +1,5 @@
 {
-  "name": "Eclectic Companion Pro — Construction Enterprise",
+  "name": "Eclectic Companion Pro",
   "short_name": "Eclectic Pro",
   "description": "Enterprise construction SaaS platform for project management, SIDAP assessment, building materials marketplace, and AI safety.",
   "start_url": "/",
@@ -9,19 +9,61 @@
   "theme_color": "#0F172A",
   "orientation": "portrait-primary",
   "scope": "/",
+  "lang": "en",
+  "dir": "ltr",
   "categories": ["business", "productivity", "utilities"],
   "icons": [
     {
-      "src": "/icon-192.svg",
+      "src": "/icon-512.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-192.jpg",
       "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "maskable"
     },
     {
       "src": "/icon-512.svg",
       "sizes": "512x512",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshot-audit.jpg",
+      "sizes": "720x1280",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "SIDAP Diagnostic Audit Protocol & Health Analysis"
+    },
+    {
+      "src": "/screenshot-defect.jpg",
+      "sizes": "720x1280",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "AI Computer Vision Defect Scanner & Crack Detection"
     }
   ],
   "shortcuts": [
@@ -29,29 +71,25 @@
       "name": "AI Defect Scanner",
       "short_name": "Defect AI",
       "description": "Scan construction site photos for structural and safety defects",
-      "url": "/?tab=DEFECTS",
-      "icons": [{ "src": "/icon-192.svg", "sizes": "192x192" }]
+      "url": "/?tab=DEFECTS"
     },
     {
       "name": "Site Log & Sign",
       "short_name": "Site Log",
       "description": "Record immutable site activities and digital signatures",
-      "url": "/?tab=SITELOG",
-      "icons": [{ "src": "/icon-192.svg", "sizes": "192x192" }]
+      "url": "/?tab=SITELOG"
     },
     {
       "name": "SIDAP Assessment",
       "short_name": "SIDAP",
       "description": "Site infrastructure diagnostic and audit protocol",
-      "url": "/?tab=SIDAP",
-      "icons": [{ "src": "/icon-192.svg", "sizes": "192x192" }]
+      "url": "/?tab=SIDAP"
     },
     {
       "name": "Materials Marketplace",
       "short_name": "Materials",
       "description": "Order vetted construction materials with delivery tracking",
-      "url": "/?tab=MARKETPLACE",
-      "icons": [{ "src": "/icon-192.svg", "sizes": "192x192" }]
+      "url": "/?tab=MARKETPLACE"
     }
   ]
 }

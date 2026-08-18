@@ -682,7 +682,7 @@ export const CommunicationHub: React.FC<CommunicationHubProps> = ({
                                   id: 'att-defect-' + (d?.id || Date.now()),
                                   type: 'DEFECT',
                                   title: d?.description || 'Defect Investigation Report',
-                                  extraMeta: `Severity: ${d?.severity || 'HIGH'} • Location: ${d?.location || 'Site'}`,
+                                  extraMeta: `Severity: ${d?.severity || 'HIGH'} • Title: ${d?.title || 'Defect'}`,
                                 });
                                 setShowAttachMenu(false);
                               }}

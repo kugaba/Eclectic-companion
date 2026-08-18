@@ -198,7 +198,7 @@ export const FinanceReceiptsView: React.FC<FinanceReceiptsViewProps> = ({
           <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
             <div className="text-[11px] text-emerald-800 uppercase font-semibold">7.5% VAT Remitted</div>
             <div className="text-xl font-bold text-emerald-900 mt-0.5">{formatNgn(totalVat)}</div>
-            <div className="text-[10px] text-emerald-700">FIRS Lagos Tax Compliant</div>
+            <div className="text-[10px] text-emerald-700">FIRS National Tax Compliant</div>
           </div>
           <div className="p-3 bg-sky-50 rounded-xl border border-sky-200">
             <div className="text-[11px] text-sky-800 uppercase font-semibold">5% Withholding Tax (WHT)</div>
@@ -325,7 +325,7 @@ export const FinanceReceiptsView: React.FC<FinanceReceiptsViewProps> = ({
           <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-2xs space-y-4">
             <h3 className="font-bold text-sm text-slate-900">Upload or Capture Receipt</h3>
             <p className="text-xs text-slate-500">
-              Snap a picture of your paper invoice or upload an image file. The Gemini OCR model extracts line items, VAT, and vendor details.
+              Snap a picture of your paper invoice or upload an image file. The intelligent vision OCR engine extracts line items, VAT, and vendor details.
             </p>
 
             <div className="flex gap-3">

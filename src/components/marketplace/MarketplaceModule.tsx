@@ -65,7 +65,7 @@ export const MarketplaceModule: React.FC<MarketplaceModuleProps> = ({
   // New Vendor Modal State
   const [showAddVendorModal, setShowAddVendorModal] = useState(false);
   const [newVendorName, setNewVendorName] = useState('');
-  const [newVendorLocation, setNewVendorLocation] = useState('Lekki, Lagos');
+  const [newVendorLocation, setNewVendorLocation] = useState('Industrial Layout / Central Depot');
   const [newVendorPhone, setNewVendorPhone] = useState('+234 803 000 0000');
 
   const categories = [
@@ -137,10 +137,10 @@ export const MarketplaceModule: React.FC<MarketplaceModuleProps> = ({
       vendors[0] || {
         id: 'vnd-direct',
         name: cart[0].product.vendorName || 'Registered Building Supplier',
-        city: 'Lagos',
+        city: 'National Direct Depot',
         rating: 4.9,
-        verifiedStatus: 'LASBCA_VERIFIED',
-        address: 'Lagos State, Nigeria',
+        verifiedStatus: 'COREN_VERIFIED',
+        address: 'National Building Supply Depot, Nigeria',
         phone: '+234 803 000 0000',
         categories: ['CEMENT_AND_AGGREGATES'],
       };
@@ -220,9 +220,9 @@ export const MarketplaceModule: React.FC<MarketplaceModuleProps> = ({
       id: 'vnd-' + Date.now(),
       name: newVendorName.trim(),
       category: 'CEMENT_AND_AGGREGATES',
-      city: newVendorLocation.trim() || 'Lagos',
-      address: newVendorLocation.trim() || 'Lagos, Nigeria',
-      coordinates: { lat: 6.5244, lng: 3.3792 },
+      city: newVendorLocation.trim() || 'Central Materials Depot',
+      address: newVendorLocation.trim() || 'Building Materials Depot, Nigeria',
+      coordinates: { lat: 9.0765, lng: 7.3986 },
       distanceKm: 12,
       phone: newVendorPhone.trim() || '+234 800 000 0000',
       whatsapp: newVendorPhone.trim() || '+234 800 000 0000',
@@ -514,7 +514,7 @@ export const MarketplaceModule: React.FC<MarketplaceModuleProps> = ({
                       </div>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 flex items-center gap-1">
                         <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                        {vendor.verifiedStatus}
+                        {vendor.isVerified ? 'VERIFIED VENDOR' : 'REGISTERED'}
                       </span>
                     </div>
 
@@ -730,7 +730,7 @@ export const MarketplaceModule: React.FC<MarketplaceModuleProps> = ({
 
               <circle cx="80" cy="180" r="10" className="fill-slate-800 stroke-emerald-400 stroke-2" />
               <text x="50" y="215" className="fill-slate-300 font-sans text-[11px] font-bold">
-                Depot: {selectedVendorForRadar?.city || 'Lagos Depot'}
+                Depot: {selectedVendorForRadar?.city || 'Central Vendor Depot'}
               </text>
 
               <circle cx="340" cy="155" r="12" className="fill-emerald-500 stroke-slate-950 stroke-2 animate-pulse" />
@@ -872,7 +872,7 @@ export const MarketplaceModule: React.FC<MarketplaceModuleProps> = ({
                   type="text"
                   value={newVendorLocation}
                   onChange={(e) => setNewVendorLocation(e.target.value)}
-                  placeholder="e.g. Lekki-Epe Expressway, Lagos"
+                  placeholder="e.g. Plot 14, Commercial District, Airport Road"
                   className="w-full mt-1 p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
                 />
               </div>

@@ -424,14 +424,14 @@ export const DefectDetectionModule: React.FC<DefectDetectionModuleProps> = ({
 
                     <button
                       onClick={() => handleCreateTaskFromDefect(activeDefect)}
-                      disabled={activeDefect.status === 'TASK_ASSIGNED'}
+                      disabled={activeDefect.status === 'TASK_CREATED'}
                       className={`w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-xs ${
-                        activeDefect.status === 'TASK_ASSIGNED'
+                        activeDefect.status === 'TASK_CREATED'
                           ? 'bg-emerald-600 text-white cursor-default'
                           : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
                       }`}
                     >
-                      {activeDefect.status === 'TASK_ASSIGNED' ? (
+                      {activeDefect.status === 'TASK_CREATED' ? (
                         <>
                           <Check className="w-4 h-4" />
                           <span>Task Assigned to Schedule</span>

@@ -68,7 +68,7 @@ export const InventoryDeliveriesView: React.FC<InventoryDeliveriesViewProps> = (
             className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer"
           >
             <ShoppingBag className="w-4 h-4" />
-            <span>Order from Lagos Marketplace</span>
+            <span>Order from National Marketplace</span>
           </button>
         </div>
       </div>

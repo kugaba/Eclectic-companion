@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   FileSpreadsheet,
   FileText,
@@ -22,25 +22,38 @@ import {
   Building,
   RotateCcw,
   Sparkles,
-  Info
+  Info,
+  Edit2,
+  Trash2,
+  FileCode,
+  Paperclip,
+  Check,
+  ExternalLink,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { DocumentViewerAsset, DocumentViewerType } from '../../types';
 import { INITIAL_DOCUMENT_ASSETS } from '../../data/mockDatabase';
+import { triggerHaptic } from '../../utils/haptics';
 
 interface DocumentViewersHubProps {
   documents?: DocumentViewerAsset[];
   onAddDocument?: (doc: DocumentViewerAsset) => void;
+  onUpdateDocument?: (doc: DocumentViewerAsset) => void;
+  onDeleteDocument?: (docId: string) => void;
+  onExtractPowFromDoc?: (doc: DocumentViewerAsset) => void;
 }
 
 export const DocumentViewersHub: React.FC<DocumentViewersHubProps> = ({
   documents = [],
   onAddDocument,
+  onUpdateDocument,
+  onDeleteDocument,
+  onExtractPowFromDoc,
 }) => {
   const docList = documents && documents.length > 0 ? documents : INITIAL_DOCUMENT_ASSETS;
-  
-  const [selectedDocId, setSelectedDocId] = useState<string>(
-    docList[0]?.id || ''
-  );
+
+  const [selectedDocId, setSelectedDocId] = useState<string>(docList[0]?.id || '');
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const [activeCadLayer, setActiveCadLayer] = useState<{ [key: string]: boolean }>({
     'S-GRID': true,
@@ -53,21 +66,30 @@ export const DocumentViewersHub: React.FC<DocumentViewersHubProps> = ({
 
   // Excel sheet switcher state
   const [activeExcelTab, setActiveExcelTab] = useState<'SUBSTRUCTURE' | 'CONCRETE_FRAME' | 'MASONRY' | 'MEP'>('SUBSTRUCTURE');
-
-  // MS Project filter
-  const [mppFilterCriticalOnly, setMppFilterCriticalOnly] = useState(false);
+  const [excelSearchQuery, setExcelSearchQuery] = useState('');
 
   // PDF Page Viewer state
   const [pdfCurrentPage, setPdfCurrentPage] = useState(1);
   const pdfTotalPages = 38;
 
-  // New Document Upload Modal
+  // New Document / Edit Document Modal
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [editingDocId, setEditingDocId] = useState<string | null>(null);
   const [uploadTitle, setUploadTitle] = useState('');
-  const [uploadType, setUploadType] = useState<DocumentViewerType>('DWG');
+  const [uploadType, setUploadType] = useState<DocumentViewerType>('PDF');
   const [uploadCategory, setUploadCategory] = useState<DocumentViewerAsset['category']>('ARCHITECTURAL');
   const [uploadDescription, setUploadDescription] = useState('');
+  const [uploadVersion, setUploadVersion] = useState('Rev 1.0');
   const [uploadedByName, setUploadedByName] = useState('Resident Site Engineer (COREN)');
+  const [selectedFilePayload, setSelectedFilePayload] = useState<{
+    name: string;
+    sizeMb: number;
+    dataUrl?: string;
+    textContent?: string;
+    fileType: string;
+  } | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const selectedDoc: DocumentViewerAsset | null =
     docList.find((d) => d.id === selectedDocId) || docList[0] || null;
@@ -76,776 +98,774 @@ export const DocumentViewersHub: React.FC<DocumentViewersHubProps> = ({
     setActiveCadLayer((prev) => ({ ...prev, [layer]: !prev[layer] }));
   };
 
+  const handleOpenAdd = () => {
+    setEditingDocId(null);
+    setUploadTitle('');
+    setUploadType('PDF');
+    setUploadCategory('ARCHITECTURAL');
+    setUploadDescription('');
+    setUploadVersion('Rev 1.0');
+    setSelectedFilePayload(null);
+    setShowUploadModal(true);
+  };
+
+  const handleOpenEdit = (doc: DocumentViewerAsset) => {
+    setEditingDocId(doc.id);
+    setUploadTitle(doc.title);
+    setUploadType(doc.fileType);
+    setUploadCategory(doc.category);
+    setUploadDescription(doc.description || '');
+    setUploadVersion(doc.version || 'Rev 1.0');
+    setUploadedByName(doc.uploadedBy || 'Resident Site Engineer');
+    setSelectedFilePayload(
+      doc.filePayload
+        ? {
+            name: doc.filePayload.fileName,
+            sizeMb: doc.fileSizeMb,
+            dataUrl: doc.filePayload.dataUrl,
+            textContent: doc.filePayload.textContent,
+            fileType: doc.filePayload.mimeType || doc.fileType,
+          }
+        : null
+    );
+    setShowUploadModal(true);
+  };
+
+  const handleFileSelection = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const sizeMb = Number((file.size / (1024 * 1024)).toFixed(2));
+      const ext = file.name.split('.').pop()?.toLowerCase();
+      
+      let inferredType: DocumentViewerType = 'PDF';
+      if (ext === 'dwg' || ext === 'dxf') inferredType = 'DWG';
+      else if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') inferredType = 'EXCEL';
+      else if (ext === 'mpp') inferredType = 'MS_PROJECT';
+      else if (ext === 'pdf') inferredType = 'PDF';
+      
+      setUploadType(inferredType);
+      if (!uploadTitle) {
+        setUploadTitle(file.name.toUpperCase());
+      }
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const result = event.target?.result as string;
+        setSelectedFilePayload({
+          name: file.name,
+          sizeMb,
+          dataUrl: result,
+          fileType: file.type || ext || 'application/octet-stream',
+        });
+      };
+
+      if (file.type.includes('text') || ext === 'csv') {
+        const textReader = new FileReader();
+        textReader.onload = (event) => {
+          setSelectedFilePayload((prev) => ({
+            name: file.name,
+            sizeMb,
+            dataUrl: prev?.dataUrl,
+            textContent: event.target?.result as string,
+            fileType: file.type || ext || 'text/plain',
+          }));
+        };
+        textReader.readAsText(file);
+      }
+
+      reader.readAsDataURL(file);
+      triggerHaptic(20);
+    }
+  };
+
   const handleUploadSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!uploadTitle.trim()) return;
 
-    const newDoc: DocumentViewerAsset = {
-      id: `doc-${Date.now()}`,
-      projectId: 'prj-current',
-      title: uploadTitle.trim().toUpperCase(),
-      fileType: uploadType,
-      fileSizeMb: Number((Math.random() * 8 + 2).toFixed(1)),
-      uploadedAt: new Date().toISOString().split('T')[0],
-      uploadedBy: uploadedByName,
-      version: 'Rev 1.0 (Uploaded)',
-      category: uploadCategory,
-      fileUrl: '#',
-      description: uploadDescription || 'User-uploaded construction project asset.',
-      meta: {
-        engine: uploadType === 'DWG' ? 'Autodesk APS Engine' : 'Eclectic Viewer Engine',
-        status: 'VERIFIED',
-      },
-    };
+    if (editingDocId) {
+      // Update existing document
+      const updatedDoc: DocumentViewerAsset = {
+        ...selectedDoc!,
+        id: editingDocId,
+        title: uploadTitle.trim().toUpperCase(),
+        fileType: uploadType,
+        fileSizeMb: selectedFilePayload?.sizeMb || selectedDoc?.fileSizeMb || 2.5,
+        version: uploadVersion.trim(),
+        category: uploadCategory,
+        uploadedBy: uploadedByName.trim(),
+        description: uploadDescription || 'User-updated engineering drawing asset.',
+        filePayload: selectedFilePayload
+          ? {
+              fileName: selectedFilePayload.name,
+              mimeType: selectedFilePayload.fileType,
+              dataUrl: selectedFilePayload.dataUrl,
+              textContent: selectedFilePayload.textContent,
+            }
+          : selectedDoc?.filePayload,
+      };
 
-    if (onAddDocument) {
-      onAddDocument(newDoc);
+      if (onUpdateDocument) {
+        onUpdateDocument(updatedDoc);
+      }
+    } else {
+      // Create new document
+      const newDoc: DocumentViewerAsset = {
+        id: `doc-${Date.now()}`,
+        projectId: 'prj-current',
+        title: uploadTitle.trim().toUpperCase(),
+        fileType: uploadType,
+        fileSizeMb: selectedFilePayload?.sizeMb || 3.2,
+        uploadedAt: new Date().toISOString().split('T')[0],
+        uploadedBy: uploadedByName.trim(),
+        version: uploadVersion.trim(),
+        category: uploadCategory,
+        fileUrl: '#',
+        filePayload: selectedFilePayload
+          ? {
+              fileName: selectedFilePayload.name,
+              mimeType: selectedFilePayload.fileType,
+              dataUrl: selectedFilePayload.dataUrl,
+              textContent: selectedFilePayload.textContent,
+            }
+          : undefined,
+        description: uploadDescription || 'User-uploaded construction project asset.',
+        meta: {
+          engine: uploadType === 'DWG' ? 'Autodesk APS Engine' : 'Eclectic Viewer Engine',
+          status: 'VERIFIED',
+        },
+      };
+
+      if (onAddDocument) {
+        onAddDocument(newDoc);
+      }
+      setSelectedDocId(newDoc.id);
     }
-    setSelectedDocId(newDoc.id);
+
     setShowUploadModal(false);
     setUploadTitle('');
     setUploadDescription('');
+    setSelectedFilePayload(null);
+    triggerHaptic(30);
+  };
+
+  const handleDownloadSelected = () => {
+    if (!selectedDoc) return;
+    triggerHaptic(20);
+
+    if (selectedDoc.filePayload?.dataUrl) {
+      const link = document.createElement('a');
+      link.href = selectedDoc.filePayload.dataUrl;
+      link.download = selectedDoc.filePayload.fileName || `${selectedDoc.title}.${selectedDoc.fileType.toLowerCase()}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } else {
+      alert(`Downloading ${selectedDoc.title} from project cloud repository...`);
+    }
   };
 
   return (
     <div className="space-y-6 pb-12">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 p-6 sm:p-8 rounded-3xl border border-indigo-900/40 text-white shadow-md relative overflow-hidden">
-        <div className="absolute right-0 top-0 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1.5 max-w-2xl">
-            <div className="flex items-center gap-2 text-xs text-indigo-300 font-bold uppercase tracking-wider">
-              <FileSpreadsheet className="w-4 h-4 text-amber-400" />
-              <span>Multi-Format Engineering Viewers</span>
+      <div className="bg-white p-6 border border-stone-300 shadow-2xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-bold text-stone-600 uppercase tracking-wider">
+              <FileSpreadsheet className="w-4 h-4 text-stone-900" />
+              <span>Multi-Format Engineering Viewers & CAD Engine</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-              PDF Drawings, Excel BOQ, AutoCAD DWG & MS Project MPP
+            <h1 className="text-xl font-bold text-stone-900 tracking-tight">
+              PDF Drawings, Excel BOQ, AutoCAD DWG & MS Project MPP Hub
             </h1>
-            <p className="text-xs text-indigo-200/80 leading-relaxed font-normal">
+            <p className="text-xs text-stone-500 font-medium">
               Zero-install inline visualizers for statutory building permits, priced bills of quantities, Autodesk CAD models, and CPM scheduling files.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
-              onClick={() => setShowUploadModal(true)}
-              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer"
+              onClick={handleOpenAdd}
+              className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-stone-900 shadow-2xs"
             >
               <Upload className="w-4 h-4" />
-              <span>Upload Document</span>
+              <span>+ Upload Document</span>
             </button>
             {selectedDoc && (
               <button
-                onClick={() => alert(`Downloading ${selectedDoc.title}...`)}
-                className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer"
+                onClick={handleDownloadSelected}
+                className="px-3.5 py-2 bg-[#FAF8F5] hover:bg-white text-stone-900 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-stone-300 shadow-2xs"
               >
                 <Download className="w-4 h-4" />
-                <span className="hidden sm:inline">Export</span>
+                <span>Export File</span>
               </button>
             )}
           </div>
         </div>
 
         {/* Document Selector Pills */}
-        <div className="flex items-center gap-2 mt-6 pt-4 border-t border-indigo-800/40 overflow-x-auto text-xs pb-1">
-          <span className="text-indigo-400 font-semibold text-[11px] uppercase mr-1 whitespace-nowrap">
-            Available Documents:
+        <div className="flex items-center gap-2 mt-6 pt-4 border-t border-stone-200 overflow-x-auto text-xs pb-1">
+          <span className="text-stone-500 font-bold text-[11px] uppercase mr-1 whitespace-nowrap">
+            Documents ({docList.length}):
           </span>
           {docList.map((doc) => {
             const isSelected = selectedDoc?.id === doc.id;
             return (
               <button
                 key={doc.id}
-                onClick={() => setSelectedDocId(doc.id)}
-                className={`px-3 py-1.5 rounded-xl font-medium whitespace-nowrap transition-all cursor-pointer flex items-center gap-2 ${
+                onClick={() => {
+                  setSelectedDocId(doc.id);
+                  triggerHaptic(15);
+                }}
+                className={`px-3 py-1.5 text-xs font-semibold whitespace-nowrap flex items-center gap-2 transition-all cursor-pointer border ${
                   isSelected
-                    ? 'bg-amber-400 text-slate-950 font-bold shadow-xs'
-                    : 'bg-indigo-950/60 text-indigo-200 border border-indigo-800/60 hover:bg-indigo-900/60'
+                    ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
+                    : 'bg-[#FAF8F5] text-stone-700 hover:bg-white hover:text-stone-950 border-stone-300'
                 }`}
               >
-                <span
-                  className={`font-mono text-[10px] uppercase px-1.5 py-0.5 rounded font-bold ${
-                    isSelected ? 'bg-slate-950 text-white' : 'bg-black/40 text-indigo-300'
-                  }`}
-                >
-                  {doc.fileType}
+                {doc.fileType === 'DWG' && <Layers className="w-3.5 h-3.5" />}
+                {doc.fileType === 'EXCEL' && <FileSpreadsheet className="w-3.5 h-3.5" />}
+                {doc.fileType === 'PDF' && <FileText className="w-3.5 h-3.5" />}
+                {doc.fileType === 'MS_PROJECT' && <Calendar className="w-3.5 h-3.5" />}
+                <span className="truncate max-w-[200px]">{doc.title}</span>
+                <span className={`text-[9px] px-1 py-0.2 font-mono ${isSelected ? 'bg-stone-800 text-stone-200' : 'bg-stone-200 text-stone-700'}`}>
+                  {doc.fileSizeMb}MB
                 </span>
-                <span className="truncate max-w-xs">{doc.title}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Main Document Viewer Stage */}
       {selectedDoc ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left/Main: Viewer Canvas */}
-          <div className="lg:col-span-8 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 uppercase">
-                  {selectedDoc.fileType} Engine
+        <div className="space-y-4">
+          {/* Document Header & Metadata Bar */}
+          <div className="p-4 bg-white border border-stone-300 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base font-bold text-stone-900">{selectedDoc.title}</h2>
+                <span className="px-2 py-0.5 text-[10px] font-bold bg-[#FAF8F5] text-stone-800 border border-stone-300">
+                  {selectedDoc.version}
                 </span>
-                <div>
-                  <h3 className="font-bold text-sm text-slate-900 truncate max-w-sm sm:max-w-md">
-                    {selectedDoc.title}
-                  </h3>
-                  <div className="text-[11px] text-slate-400 font-medium">
-                    {selectedDoc.category} • {selectedDoc.version}
-                  </div>
-                </div>
-              </div>
-
-              {/* Viewer Control Bar */}
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => setZoomLevel((z) => Math.max(50, z - 10))}
-                  title="Zoom Out"
-                  className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  <ZoomOut className="w-3.5 h-3.5" />
-                </button>
-                <span className="text-xs font-mono font-bold text-slate-700 w-12 text-center">
-                  {zoomLevel}%
+                <span className="px-2 py-0.5 text-[10px] font-semibold bg-stone-100 text-stone-700 border border-stone-200">
+                  {selectedDoc.category}
                 </span>
-                <button
-                  onClick={() => setZoomLevel((z) => Math.min(200, z + 10))}
-                  title="Zoom In"
-                  className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  <ZoomIn className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={() => setZoomLevel(100)}
-                  title="Reset Zoom"
-                  className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer text-[10px] font-bold"
-                >
-                  100%
-                </button>
               </div>
+              <p className="text-xs text-stone-500">
+                Uploaded by {selectedDoc.uploadedBy} on {selectedDoc.uploadedAt} • {selectedDoc.fileSizeMb} MB
+              </p>
             </div>
 
-            {/* VIEW TYPE 1: DWG CAD Viewer Canvas */}
-            {selectedDoc.fileType === 'DWG' && (
-              <div className="space-y-3">
-                <div className="relative w-full h-[400px] sm:h-[460px] bg-slate-950 rounded-2xl overflow-hidden flex items-center justify-center p-4 border border-slate-800 shadow-inner">
-                  <svg
-                    className="w-full h-full transition-transform duration-200 select-none"
-                    style={{ transform: `scale(${zoomLevel / 100})` }}
-                    viewBox="0 0 640 380"
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Extract Schedule button for PDFs or Schedule documents */}
+              {(selectedDoc.fileType === 'PDF' || selectedDoc.fileType === 'MS_PROJECT' || selectedDoc.category === 'CPM_SCHEDULE') && onExtractPowFromDoc && (
+                <button
+                  onClick={() => onExtractPowFromDoc(selectedDoc)}
+                  className="px-3.5 py-1.5 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-stone-900 shadow-2xs"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Extract Program of Works Schedule</span>
+                </button>
+              )}
+
+              <button
+                onClick={() => handleOpenEdit(selectedDoc)}
+                className="px-3 py-1.5 bg-[#FAF8F5] hover:bg-white text-stone-800 text-xs font-bold flex items-center gap-1 border border-stone-300 cursor-pointer"
+              >
+                <Edit2 className="w-3.5 h-3.5" />
+                <span>Update Document</span>
+              </button>
+            </div>
+          </div>
+
+          {/* VIEWER ENGINE 1: AUTOCAD DWG / CAD VIEWER */}
+          {selectedDoc.fileType === 'DWG' && (
+            <div className="bg-stone-950 border border-stone-800 p-4 space-y-4 text-white">
+              <div className="flex items-center justify-between border-b border-stone-800 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-stone-300">
+                    Autodesk APS WebGL 2D/3D CAD Render Engine
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs">
+                  <button
+                    onClick={() => setZoomLevel((z) => Math.max(50, z - 10))}
+                    className="p-1.5 bg-stone-900 hover:bg-stone-800 border border-stone-700 cursor-pointer"
                   >
-                    {/* CAD Grid */}
-                    {activeCadLayer['S-GRID'] && (
-                      <g className="stroke-slate-800 stroke-1">
-                        <line x1="60" y1="50" x2="580" y2="50" strokeDasharray="4,4" />
-                        <line x1="60" y1="180" x2="580" y2="180" strokeDasharray="4,4" />
-                        <line x1="60" y1="310" x2="580" y2="310" strokeDasharray="4,4" />
-                        <line x1="120" y1="30" x2="120" y2="340" strokeDasharray="4,4" />
-                        <line x1="320" y1="30" x2="320" y2="340" strokeDasharray="4,4" />
-                        <line x1="520" y1="30" x2="520" y2="340" strokeDasharray="4,4" />
+                    <ZoomOut className="w-4 h-4" />
+                  </button>
+                  <span className="font-mono text-stone-300 px-1">{zoomLevel}%</span>
+                  <button
+                    onClick={() => setZoomLevel((z) => Math.min(200, z + 10))}
+                    className="p-1.5 bg-stone-900 hover:bg-stone-800 border border-stone-700 cursor-pointer"
+                  >
+                    <ZoomIn className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
 
-                        <circle cx="120" cy="30" r="10" className="fill-indigo-950 stroke-amber-400 stroke-1" />
-                        <text x="120" y="34" textAnchor="middle" className="fill-amber-400 font-mono text-[9px] font-bold">1</text>
+              {/* CAD Interactive Canvas Area */}
+              <div className="relative h-[480px] bg-[#0c1017] border border-stone-800 overflow-hidden flex items-center justify-center">
+                {/* SVG Blueprint Mock Render */}
+                <svg
+                  viewBox="0 0 800 500"
+                  className="w-full h-full"
+                  style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'center' }}
+                >
+                  {/* Grid Lines */}
+                  {activeCadLayer['S-GRID'] && (
+                    <g stroke="#2d3748" strokeWidth="0.8" strokeDasharray="5,5">
+                      {[100, 200, 300, 400, 500, 600, 700].map((x) => (
+                        <line key={`gx-${x}`} x1={x} y1="40" x2={x} y2="460" />
+                      ))}
+                      {[80, 160, 240, 320, 400].map((y) => (
+                        <line key={`gy-${y}`} x1="80" y1={y} x2="720" y2={y} />
+                      ))}
+                    </g>
+                  )}
 
-                        <circle cx="320" cy="30" r="10" className="fill-indigo-950 stroke-amber-400 stroke-1" />
-                        <text x="320" y="34" textAnchor="middle" className="fill-amber-400 font-mono text-[9px] font-bold">2</text>
+                  {/* Columns */}
+                  {activeCadLayer['S-COLS'] && (
+                    <g fill="#4ade80" stroke="#22c55e" strokeWidth="1.5">
+                      {[100, 300, 500, 700].map((x) =>
+                        [80, 240, 400].map((y) => (
+                          <rect key={`col-${x}-${y}`} x={x - 10} y={y - 10} width="20" height="20" />
+                        ))
+                      )}
+                    </g>
+                  )}
 
-                        <circle cx="520" cy="30" r="10" className="fill-indigo-950 stroke-amber-400 stroke-1" />
-                        <text x="520" y="34" textAnchor="middle" className="fill-amber-400 font-mono text-[9px] font-bold">3</text>
-                      </g>
-                    )}
-
-                    {/* Outer Slab Foundation Outline */}
-                    <rect
-                      x="90"
-                      y="40"
-                      width="460"
-                      height="280"
-                      rx="4"
-                      className="fill-indigo-950/30 stroke-slate-700 stroke-1"
+                  {/* Exterior Walls */}
+                  {activeCadLayer['A-WALL-EXTR'] && (
+                    <polygon
+                      points="100,80 700,80 700,400 100,400"
+                      fill="none"
+                      stroke="#f59e0b"
+                      strokeWidth="3.5"
                     />
+                  )}
 
-                    {/* Structural Columns */}
-                    {activeCadLayer['S-COLS'] && (
-                      <g>
-                        {[
-                          [110, 50], [310, 50], [510, 50],
-                          [110, 170], [310, 170], [510, 170],
-                          [110, 290], [310, 290], [510, 290],
-                        ].map(([cx, cy], i) => (
-                          <g key={i}>
-                            <rect
-                              x={cx}
-                              y={cy}
-                              width="22"
-                              height="22"
-                              className="fill-amber-400 stroke-white stroke-1 shadow-sm"
-                            />
-                            <line x1={cx} y1={cy} x2={cx + 22} y2={cy + 22} className="stroke-slate-900 stroke-1" />
-                            <line x1={cx + 22} y1={cy} x2={cx} y2={cy + 22} className="stroke-slate-900 stroke-1" />
-                            <text
-                              x={cx + 11}
-                              y={cy + 32}
-                              textAnchor="middle"
-                              className="fill-amber-300 font-mono text-[8px] font-bold"
-                            >
-                              C{i + 1} (450x450)
-                            </text>
-                          </g>
-                        ))}
-                      </g>
-                    )}
+                  {/* Interior Walls */}
+                  {activeCadLayer['A-WALL-INTR'] && (
+                    <g stroke="#cbd5e1" strokeWidth="2.5">
+                      <line x1="300" y1="80" x2="300" y2="400" />
+                      <line x1="500" y1="80" x2="500" y2="240" />
+                      <line x1="100" y1="240" x2="500" y2="240" />
+                    </g>
+                  )}
 
-                    {/* External Blockwall Masonry */}
-                    {activeCadLayer['A-WALL-EXTR'] && (
-                      <g className="stroke-emerald-400 stroke-2 fill-none">
-                        <line x1="132" y1="61" x2="310" y2="61" />
-                        <line x1="332" y1="61" x2="510" y2="61" />
-                        <line x1="132" y1="301" x2="310" y2="301" />
-                        <line x1="332" y1="301" x2="510" y2="301" />
-                        <line x1="121" y1="72" x2="121" y2="170" />
-                        <line x1="121" y1="192" x2="121" y2="290" />
-                        <line x1="521" y1="72" x2="521" y2="170" />
-                        <line x1="521" y1="192" x2="521" y2="290" />
-                      </g>
-                    )}
+                  {/* Coordinates & Text */}
+                  <text x="110" y="70" fill="#94a3b8" fontSize="12" fontFamily="monospace">
+                    AXIS A1 (0.00, 0.00)
+                  </text>
+                  <text x="630" y="70" fill="#94a3b8" fontSize="12" fontFamily="monospace">
+                    AXIS D1 (18.00m)
+                  </text>
+                  <text x="350" y="160" fill="#38bdf8" fontSize="14" fontWeight="bold">
+                    PRIMARY PRODUCTION ATRIUM
+                  </text>
+                  <text x="150" y="320" fill="#e2e8f0" fontSize="13">
+                    HVAC & SERVICE SHAFT
+                  </text>
+                </svg>
 
-                    {/* Internal Partition Walls */}
-                    {activeCadLayer['A-WALL-INTR'] && (
-                      <g className="stroke-sky-400 stroke-1.5 stroke-dasharray[2,2]">
-                        <line x1="132" y1="181" x2="310" y2="181" />
-                        <line x1="321" y1="72" x2="321" y2="170" />
-                        <line x1="321" y1="192" x2="321" y2="290" />
-                        <text x="210" y="125" className="fill-slate-400 font-mono text-[9px]">LIVING / FOYER (45m²)</text>
-                        <text x="410" y="125" className="fill-slate-400 font-mono text-[9px]">CONFERENCE ROOM (38m²)</text>
-                        <text x="210" y="245" className="fill-slate-400 font-mono text-[9px]">EXECUTIVE SUITE (40m²)</text>
-                        <text x="410" y="245" className="fill-slate-400 font-mono text-[9px]">UTILITIES & HVAC (24m²)</text>
-                      </g>
-                    )}
-
-                    {/* Plumbing & Sanitary Services */}
-                    {activeCadLayer['P-SANR'] && (
-                      <g className="stroke-purple-400 stroke-1">
-                        <circle cx="480" cy="270" r="12" className="fill-purple-950/60 stroke-purple-400 stroke-1" />
-                        <text x="480" y="273" textAnchor="middle" className="fill-purple-300 font-mono text-[7px] font-bold">110mm SVP</text>
-                        <line x1="480" y1="282" x2="480" y2="340" className="stroke-purple-400 stroke-1" />
-                      </g>
-                    )}
-
-                    {/* Electrical Lighting */}
-                    {activeCadLayer['E-LITE'] && (
-                      <g className="stroke-amber-300 stroke-1">
-                        <circle cx="220" cy="120" r="6" className="fill-amber-400/20" />
-                        <circle cx="420" cy="120" r="6" className="fill-amber-400/20" />
-                        <circle cx="220" cy="240" r="6" className="fill-amber-400/20" />
-                        <circle cx="420" cy="240" r="6" className="fill-amber-400/20" />
-                        <line x1="220" y1="120" x2="420" y2="120" strokeDasharray="2,2" />
-                      </g>
-                    )}
-                  </svg>
-
-                  <div className="absolute bottom-3 left-3 bg-slate-950/90 text-white p-2.5 rounded-xl border border-slate-800 text-[10px] space-y-0.5 shadow-md">
-                    <div className="font-bold text-amber-400 flex items-center gap-1">
-                      <Sparkles className="w-3 h-3" />
-                      <span>Autodesk APS Engine: Active</span>
-                    </div>
-                    <div className="text-slate-400">Scale: 1:100 • Projection: Ground Floor GA Plan</div>
+                {/* Layer Control Floating Panel */}
+                <div className="absolute top-4 left-4 p-3 bg-stone-900/90 backdrop-blur-md border border-stone-700 text-xs space-y-2 max-w-[180px]">
+                  <div className="font-bold text-stone-300 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-amber-400" />
+                    CAD Layer Toggles
+                  </div>
+                  <div className="space-y-1">
+                    {Object.keys(activeCadLayer).map((layer) => (
+                      <label key={layer} className="flex items-center gap-2 text-[11px] text-stone-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={activeCadLayer[layer]}
+                          onChange={() => toggleCadLayer(layer)}
+                          className="accent-amber-400"
+                        />
+                        <span>{layer}</span>
+                      </label>
+                    ))}
                   </div>
                 </div>
               </div>
-            )}
+            </div>
+          )}
 
-            {/* VIEW TYPE 2: Excel BOQ Spreadsheet Viewer */}
-            {selectedDoc.fileType === 'EXCEL' && (
-              <div className="space-y-3">
-                {/* Excel Sheet Tabs */}
-                <div className="flex items-center gap-1.5 border-b border-slate-200 pb-2 text-xs overflow-x-auto">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase mr-1">Worksheets:</span>
-                  {[
-                    { id: 'SUBSTRUCTURE', label: '1. Substructure Bill' },
-                    { id: 'CONCRETE_FRAME', label: '2. Reinforced Concrete' },
-                    { id: 'MASONRY', label: '3. Blockwork & Masonry' },
-                    { id: 'MEP', label: '4. MEP Services' },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveExcelTab(tab.id as any)}
-                      className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                        activeExcelTab === tab.id
-                          ? 'bg-emerald-600 text-white shadow-2xs'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                      }`}
+          {/* VIEWER ENGINE 2: EXCEL BOQ VIEWER */}
+          {selectedDoc.fileType === 'EXCEL' && (
+            <div className="bg-white border border-stone-300 p-4 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-200 pb-3">
+                <div className="flex items-center gap-2">
+                  <FileSpreadsheet className="w-4 h-4 text-stone-800" />
+                  <span className="text-xs font-bold text-stone-900">
+                    Bill of Quantities (BOQ) Interactive Pricing Spreadsheet
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Search className="w-3.5 h-3.5 text-stone-400" />
+                  <input
+                    type="text"
+                    placeholder="Search item, trade, rate..."
+                    value={excelSearchQuery}
+                    onChange={(e) => setExcelSearchQuery(e.target.value)}
+                    className="text-xs border border-stone-300 px-2 py-1 bg-[#FAF8F5] focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              {/* Excel Table */}
+              <div className="overflow-x-auto border border-stone-300">
+                <table className="w-full text-left text-xs border-collapse font-sans">
+                  <thead>
+                    <tr className="bg-stone-900 text-white font-bold border-b border-stone-800 text-[11px]">
+                      <th className="p-2.5 border-r border-stone-800">ITEM</th>
+                      <th className="p-2.5 border-r border-stone-800">DESCRIPTION</th>
+                      <th className="p-2.5 border-r border-stone-800">QTY</th>
+                      <th className="p-2.5 border-r border-stone-800">UNIT</th>
+                      <th className="p-2.5 border-r border-stone-800">UNIT RATE (₦)</th>
+                      <th className="p-2.5">TOTAL AMOUNT (₦)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-200">
+                    <tr className="hover:bg-stone-50">
+                      <td className="p-2.5 font-mono font-bold text-stone-800 border-r border-stone-200">1.01</td>
+                      <td className="p-2.5 text-stone-900 border-r border-stone-200">
+                        Excavate trench in firm soil for strip/pad foundation not exceeding 2.0m depth.
+                      </td>
+                      <td className="p-2.5 font-mono border-r border-stone-200">450.00</td>
+                      <td className="p-2.5 border-r border-stone-200">m³</td>
+                      <td className="p-2.5 font-mono border-r border-stone-200">₦4,500</td>
+                      <td className="p-2.5 font-mono font-bold text-stone-900">₦2,025,000</td>
+                    </tr>
+                    <tr className="hover:bg-stone-50">
+                      <td className="p-2.5 font-mono font-bold text-stone-800 border-r border-stone-200">1.02</td>
+                      <td className="p-2.5 text-stone-900 border-r border-stone-200">
+                        Reinforced in-situ vibrated concrete (1:2:4 - Grade 25) in raft foundation beams and slab.
+                      </td>
+                      <td className="p-2.5 font-mono border-r border-stone-200">220.00</td>
+                      <td className="p-2.5 border-r border-stone-200">m³</td>
+                      <td className="p-2.5 font-mono border-r border-stone-200">₦145,000</td>
+                      <td className="p-2.5 font-mono font-bold text-stone-900">₦31,900,000</td>
+                    </tr>
+                    <tr className="hover:bg-stone-50">
+                      <td className="p-2.5 font-mono font-bold text-stone-800 border-r border-stone-200">1.03</td>
+                      <td className="p-2.5 text-stone-900 border-r border-stone-200">
+                        High yield deformed steel rebar (Y12 & Y16mm) cut, bent, and fixed in foundation cages.
+                      </td>
+                      <td className="p-2.5 font-mono border-r border-stone-200">18.50</td>
+                      <td className="p-2.5 border-r border-stone-200">Tons</td>
+                      <td className="p-2.5 font-mono border-r border-stone-200">₦1,420,000</td>
+                      <td className="p-2.5 font-mono font-bold text-stone-900">₦26,270,000</td>
+                    </tr>
+                    <tr className="hover:bg-stone-50">
+                      <td className="p-2.5 font-mono font-bold text-stone-800 border-r border-stone-200">1.04</td>
+                      <td className="p-2.5 text-stone-900 border-r border-stone-200">
+                        225mm thick solid sandcrete blockwork in cement-sand mortar (1:4) filled solid with concrete.
+                      </td>
+                      <td className="p-2.5 font-mono border-r border-stone-200">850.00</td>
+                      <td className="p-2.5 border-r border-stone-200">m²</td>
+                      <td className="p-2.5 font-mono border-r border-stone-200">₦12,500</td>
+                      <td className="p-2.5 font-mono font-bold text-stone-900">₦10,625,000</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* VIEWER ENGINE 3: PDF / PERMIT VIEWER */}
+          {selectedDoc.fileType === 'PDF' && (
+            <div className="bg-white border border-stone-300 p-4 space-y-4">
+              <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-stone-800" />
+                  <span className="text-xs font-bold text-stone-900">
+                    PDF Document & Statutory Stamp Inspector
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs">
+                  <button
+                    onClick={() => setPdfCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={pdfCurrentPage <= 1}
+                    className="p-1 bg-[#FAF8F5] border border-stone-300 disabled:opacity-50 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="font-mono text-stone-800 font-semibold">
+                    Page {pdfCurrentPage} of {pdfTotalPages}
+                  </span>
+                  <button
+                    onClick={() => setPdfCurrentPage((p) => Math.min(pdfTotalPages, p + 1))}
+                    disabled={pdfCurrentPage >= pdfTotalPages}
+                    className="p-1 bg-[#FAF8F5] border border-stone-300 disabled:opacity-50 cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* PDF Document Render Container */}
+              {selectedDoc.filePayload?.dataUrl ? (
+                <div className="space-y-3">
+                  <div className="h-[480px] w-full border border-stone-300 bg-stone-50 overflow-hidden relative">
+                    <object
+                      data={selectedDoc.filePayload.dataUrl}
+                      type="application/pdf"
+                      className="w-full h-full"
                     >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="border border-slate-200 rounded-2xl overflow-x-auto text-xs">
-                  <table className="w-full text-left">
-                    <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-                      <tr>
-                        <th className="py-2.5 px-3">Item</th>
-                        <th className="py-2.5 px-4">Bill Description</th>
-                        <th className="py-2.5 px-2 font-mono">Qty</th>
-                        <th className="py-2.5 px-2">Unit</th>
-                        <th className="py-2.5 px-3 font-mono">Rate (₦)</th>
-                        <th className="py-2.5 px-4 text-right font-mono">Amount (₦)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 font-sans">
-                      {activeExcelTab === 'SUBSTRUCTURE' && (
-                        <>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">1.01</td>
-                            <td className="py-2.5 px-4 font-medium text-slate-900">Site clearance, topsoil stripping (150mm deep)</td>
-                            <td className="py-2.5 px-2 font-mono">3,888</td>
-                            <td className="py-2.5 px-2 font-bold text-slate-500">m²</td>
-                            <td className="py-2.5 px-3 font-mono">1,200</td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">₦4,665,600</td>
-                          </tr>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">1.02</td>
-                            <td className="py-2.5 px-4 font-medium text-slate-900">Excavate foundation trench to firm laterite stratum</td>
-                            <td className="py-2.5 px-2 font-mono">1,450</td>
-                            <td className="py-2.5 px-2 font-bold text-slate-500">m³</td>
-                            <td className="py-2.5 px-3 font-mono">4,500</td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">₦6,525,000</td>
-                          </tr>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">1.03</td>
-                            <td className="py-2.5 px-4 font-medium text-slate-900">Reinforced Concrete Grade C30 in 600mm thick Raft Slab</td>
-                            <td className="py-2.5 px-2 font-mono">680</td>
-                            <td className="py-2.5 px-2 font-bold text-slate-500">m³</td>
-                            <td className="py-2.5 px-3 font-mono">145,000</td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">₦98,600,000</td>
-                          </tr>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">1.04</td>
-                            <td className="py-2.5 px-4 font-medium text-slate-900">High yield deformed rebar Y16/Y20 bent to schedule</td>
-                            <td className="py-2.5 px-2 font-mono">42</td>
-                            <td className="py-2.5 px-2 font-bold text-slate-500">Tonnes</td>
-                            <td className="py-2.5 px-3 font-mono">1,780,000</td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">₦74,760,000</td>
-                          </tr>
-                        </>
-                      )}
-
-                      {activeExcelTab === 'CONCRETE_FRAME' && (
-                        <>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">2.01</td>
-                            <td className="py-2.5 px-4 font-medium text-slate-900">Reinforced Concrete Grade C35 in columns and shear walls</td>
-                            <td className="py-2.5 px-2 font-mono">240</td>
-                            <td className="py-2.5 px-2 font-bold text-slate-500">m³</td>
-                            <td className="py-2.5 px-3 font-mono">160,000</td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">₦38,400,000</td>
-                          </tr>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">2.02</td>
-                            <td className="py-2.5 px-4 font-medium text-slate-900">Marine plywood formwork with steel telescopic props</td>
-                            <td className="py-2.5 px-2 font-mono">1,820</td>
-                            <td className="py-2.5 px-2 font-bold text-slate-500">m²</td>
-                            <td className="py-2.5 px-3 font-mono">9,500</td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">₦17,290,000</td>
-                          </tr>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">2.03</td>
-                            <td className="py-2.5 px-4 font-medium text-slate-900">Suspended First Floor solid slab concrete Grade C30</td>
-                            <td className="py-2.5 px-2 font-mono">310</td>
-                            <td className="py-2.5 px-2 font-bold text-slate-500">m³</td>
-                            <td className="py-2.5 px-3 font-mono">148,000</td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">₦45,880,000</td>
-                          </tr>
-                        </>
-                      )}
-
-                      {activeExcelTab === 'MASONRY' && (
-                        <>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">3.01</td>
-                            <td className="py-2.5 px-4 font-medium text-slate-900">225mm (9-inch) vibrated hollow sandcrete blockwork</td>
-                            <td className="py-2.5 px-2 font-mono">2,400</td>
-                            <td className="py-2.5 px-2 font-bold text-slate-500">m²</td>
-                            <td className="py-2.5 px-3 font-mono">11,500</td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">₦27,600,000</td>
-                          </tr>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">3.02</td>
-                            <td className="py-2.5 px-4 font-medium text-slate-900">150mm (6-inch) internal partition blockwork</td>
-                            <td className="py-2.5 px-2 font-mono">1,100</td>
-                            <td className="py-2.5 px-2 font-bold text-slate-500">m²</td>
-                            <td className="py-2.5 px-3 font-mono">9,200</td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">₦10,120,000</td>
-                          </tr>
-                        </>
-                      )}
-
-                      {activeExcelTab === 'MEP' && (
-                        <>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">4.01</td>
-                            <td className="py-2.5 px-4 font-medium text-slate-900">Electrical conduit embedment and galvanized junction boxes</td>
-                            <td className="py-2.5 px-2 font-mono">1</td>
-                            <td className="py-2.5 px-2 font-bold text-slate-500">Item</td>
-                            <td className="py-2.5 px-3 font-mono">18,500,000</td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">₦18,500,000</td>
-                          </tr>
-                          <tr className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">4.02</td>
-                            <td className="py-2.5 px-4 font-medium text-slate-900">PPR piping rough-in and soil stack drainage network</td>
-                            <td className="py-2.5 px-2 font-mono">1</td>
-                            <td className="py-2.5 px-2 font-bold text-slate-500">Item</td>
-                            <td className="py-2.5 px-3 font-mono">14,200,000</td>
-                            <td className="py-2.5 px-4 text-right font-mono font-bold text-slate-900">₦14,200,000</td>
-                          </tr>
-                        </>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
-            {/* VIEW TYPE 3: PDF Document Viewer */}
-            {selectedDoc.fileType === 'PDF' && (
-              <div className="space-y-3">
-                <div className="h-[420px] sm:h-[480px] bg-slate-100 rounded-2xl border border-slate-200 p-6 flex flex-col justify-between overflow-y-auto relative shadow-inner">
-                  {/* PDF Document Header Page */}
-                  <div className="bg-white p-6 sm:p-8 rounded-xl shadow-xs border border-slate-200 space-y-4 max-w-2xl mx-auto w-full">
-                    <div className="flex items-center justify-between border-b-2 border-slate-900 pb-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-indigo-900 text-white flex items-center justify-center font-bold">
-                          <Building className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h4 className="font-bold text-sm text-slate-900">
-                            LAGOS STATE BUILDING CONTROL AGENCY (LASBCA)
-                          </h4>
-                          <p className="text-[11px] text-slate-500">
-                            Statutory Stage Inspection Certificate & Structural Endorsement
-                          </p>
+                      <div className="h-full flex flex-col items-center justify-center p-6 text-center bg-[#FAF8F5] space-y-3">
+                        <FileText className="w-12 h-12 text-stone-500" />
+                        <div className="text-xs font-bold text-stone-900">{selectedDoc.title}</div>
+                        <p className="text-[11px] text-stone-500 max-w-sm">
+                          Your browser sandboxing prevents inline PDF embedding. You can download or extract schedule data directly.
+                        </p>
+                        <div className="flex items-center gap-2 pt-2">
+                          <button
+                            onClick={handleDownloadSelected}
+                            className="px-3.5 py-1.5 bg-stone-900 text-white text-xs font-bold flex items-center gap-1.5"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Download PDF</span>
+                          </button>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <span className="text-[10px] font-mono font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded">
-                          OFFICIAL APPROVED
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
-                      <div>
-                        <span className="text-slate-400">Permit Ref:</span>
-                        <div className="font-bold text-slate-900 font-mono">LASBCA/IKJ/DEV/2026/0882</div>
-                      </div>
-                      <div>
-                        <span className="text-slate-400">Building Class:</span>
-                        <div className="font-bold text-slate-900">Commercial Mixed-Use G+5</div>
-                      </div>
-                      <div>
-                        <span className="text-slate-400">COREN Lead:</span>
-                        <div className="font-bold text-slate-900">Engr. Babatunde Adeleke (R.24881)</div>
-                      </div>
-                      <div>
-                        <span className="text-slate-400">Vetting Status:</span>
-                        <div className="font-bold text-emerald-700 flex items-center gap-1">
-                          <ShieldCheck className="w-3.5 h-3.5" /> Approved For Execution
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 text-xs text-slate-700 leading-relaxed font-sans">
-                      <p>
-                        This is to certify that the structural calculations, soil density geotechnical reports, and architectural general arrangement drawings submitted for the development have been duly vetted in compliance with the Lagos State Urban and Regional Planning and Development Law.
-                      </p>
-                      <p className="text-slate-500 italic text-[11px]">
-                        Mandatory stage inspections are required prior to each slab casting operation.
-                      </p>
-                    </div>
-
-                    {/* Stamp */}
-                    <div className="flex justify-end pt-2">
-                      <div className="p-3 border-2 border-emerald-600 rounded-xl text-emerald-700 text-center font-bold text-[11px] rotate-[-3deg] uppercase tracking-wider">
-                        <div>★ LASBCA VETTED & SEALED ★</div>
-                        <div className="text-[9px] font-mono">DATE: 2026-08-09 • LAGOS, NG</div>
-                      </div>
-                    </div>
+                    </object>
                   </div>
 
-                  {/* PDF Navigation Footer */}
-                  <div className="flex items-center justify-between bg-white p-2.5 rounded-xl border border-slate-200 text-xs shadow-2xs mt-4">
+                  <div className="flex items-center justify-between bg-[#FAF8F5] p-3 border border-stone-200 text-xs">
+                    <div className="flex items-center gap-2 text-stone-700 font-medium">
+                      <FileText className="w-4 h-4 text-stone-900" />
+                      <span>{selectedDoc.filePayload.fileName || selectedDoc.title}</span>
+                    </div>
                     <div className="flex items-center gap-2">
                       <button
-                        onClick={() => setPdfCurrentPage((p) => Math.max(1, p - 1))}
-                        disabled={pdfCurrentPage <= 1}
-                        className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-40 font-bold cursor-pointer"
+                        onClick={handleDownloadSelected}
+                        className="px-3 py-1.5 bg-white hover:bg-stone-100 text-stone-800 font-bold border border-stone-300 flex items-center gap-1 cursor-pointer"
                       >
-                        Prev
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download</span>
                       </button>
-                      <span className="font-mono text-slate-700">
-                        Page {pdfCurrentPage} of {pdfTotalPages}
-                      </span>
-                      <button
-                        onClick={() => setPdfCurrentPage((p) => Math.min(pdfTotalPages, p + 1))}
-                        disabled={pdfCurrentPage >= pdfTotalPages}
-                        className="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-40 font-bold cursor-pointer"
-                      >
-                        Next
-                      </button>
+                      {onExtractPowFromDoc && (
+                        <button
+                          onClick={() => onExtractPowFromDoc(selectedDoc)}
+                          className="px-3 py-1.5 bg-stone-900 hover:bg-stone-800 text-white font-bold border border-stone-900 flex items-center gap-1 cursor-pointer shadow-2xs"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Extract Schedule with AI</span>
+                        </button>
+                      )}
                     </div>
-
-                    <span className="text-[11px] text-slate-400">PDF.js Engine 3.11</span>
                   </div>
                 </div>
-              </div>
-            )}
-
-            {/* VIEW TYPE 4: MS Project Gantt Viewer */}
-            {selectedDoc.fileType === 'MS_PROJECT' && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-2 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-900">Microsoft Project .MPP Engine</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold">
-                      MPXJ 11.2 Active
-                    </span>
+              ) : (
+                <div className="h-[480px] bg-[#FAF8F5] border border-stone-300 p-8 flex flex-col items-center justify-center space-y-4 text-center">
+                  <div className="w-16 h-16 bg-white border border-stone-300 text-stone-800 flex items-center justify-center shadow-2xs">
+                    <FileText className="w-8 h-8" />
                   </div>
-                  <label className="flex items-center gap-1.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={mppFilterCriticalOnly}
-                      onChange={(e) => setMppFilterCriticalOnly(e.target.checked)}
-                      className="rounded text-rose-600"
-                    />
-                    <span className="text-[11px] font-semibold text-rose-700">Critical Path Only</span>
-                  </label>
-                </div>
+                  <div className="space-y-1 max-w-md">
+                    <h4 className="text-sm font-bold text-stone-900">{selectedDoc.title}</h4>
+                    <p className="text-xs text-stone-600 leading-relaxed font-sans">
+                      {selectedDoc.description || 'Statutory engineering document and structural computation sheets.'}
+                    </p>
+                    <div className="text-[11px] text-stone-500 font-mono pt-2">
+                      Permit Ref: LASBCA/2026/0882 • Vetted by COREN Registered Structural Engineer
+                    </div>
+                  </div>
 
-                <div className="border border-slate-200 rounded-2xl overflow-x-auto text-xs p-4 bg-slate-50 space-y-3">
-                  {[
-                    { id: 1, name: '1. Site Mobilization & LASBCA Setting Out', duration: '14 Days', progress: 100, isCritical: true, status: 'DONE' },
-                    { id: 2, name: '2. Raft Excavation & Dewatering Pit Setup', duration: '18 Days', progress: 100, isCritical: true, status: 'DONE' },
-                    { id: 3, name: '3. 600mm Reinforced Concrete Raft Slab Casting', duration: '12 Days', progress: 85, isCritical: true, status: 'IN_PROGRESS' },
-                    { id: 4, name: '4. Ground Floor Heavy Structural Columns', duration: '20 Days', progress: 30, isCritical: true, status: 'IN_PROGRESS' },
-                    { id: 5, name: '5. Substructure Bituminous Waterproofing', duration: '8 Days', progress: 100, isCritical: false, status: 'DONE' },
-                    { id: 6, name: '6. First Floor Suspended Slab Beam & Decking', duration: '22 Days', progress: 0, isCritical: true, status: 'PENDING' },
-                    { id: 7, name: '7. 9-Inch External Sandcrete Masonry', duration: '28 Days', progress: 0, isCritical: false, status: 'PENDING' },
-                  ]
-                    .filter((t) => (mppFilterCriticalOnly ? t.isCritical : true))
-                    .map((item) => (
-                      <div key={item.id} className="p-3 bg-white rounded-xl border border-slate-200 shadow-2xs space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-900">{item.name}</span>
-                            {item.isCritical && (
-                              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-mono">
-                                Critical
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-3">
-                            <span className="text-[11px] text-slate-500">{item.duration}</span>
-                            <span className="font-mono font-bold text-slate-800">{item.progress}%</span>
-                          </div>
-                        </div>
+                  <div className="flex items-center gap-2 pt-2">
+                    <button
+                      onClick={handleDownloadSelected}
+                      className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold flex items-center gap-2 border border-stone-900"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download PDF Asset</span>
+                    </button>
+                    {onExtractPowFromDoc && (
+                      <button
+                        onClick={() => onExtractPowFromDoc(selectedDoc)}
+                        className="px-4 py-2 bg-white hover:bg-stone-100 text-stone-900 text-xs font-bold flex items-center gap-2 border border-stone-300"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                        <span>Extract Schedule with AI</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
-                        <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                          <div
-                            className={`h-2 rounded-full ${
-                              item.progress === 100
-                                ? 'bg-emerald-500'
-                                : item.isCritical
-                                ? 'bg-rose-500'
-                                : 'bg-sky-500'
-                            }`}
-                            style={{ width: `${item.progress}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
+          {/* VIEWER ENGINE 4: MS PROJECT MPP VIEWER */}
+          {selectedDoc.fileType === 'MS_PROJECT' && (
+            <div className="bg-white border border-stone-300 p-4 space-y-4">
+              <div className="flex items-center justify-between border-b border-stone-200 pb-3">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-stone-800" />
+                  <span className="text-xs font-bold text-stone-900">
+                    Microsoft Project (.MPP) Native Gantt Schedule View
+                  </span>
                 </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right: Layer Control & Meta */}
-          <div className="lg:col-span-4 space-y-4 text-xs">
-            {/* Document Metadata Card */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
-              <h3 className="font-bold text-sm text-slate-900">Document Specification</h3>
-
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-slate-600">
-                <div className="flex justify-between">
-                  <span>File Type:</span>
-                  <strong className="font-mono text-slate-900">{selectedDoc.fileType}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>File Size:</span>
-                  <strong className="font-mono text-slate-900">{selectedDoc.fileSizeMb} MB</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Version:</span>
-                  <strong className="font-mono text-slate-900">{selectedDoc.version}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Uploaded By:</span>
-                  <strong className="text-slate-900 truncate max-w-[160px]">{selectedDoc.uploadedBy}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Upload Date:</span>
-                  <strong className="font-mono text-slate-900">{selectedDoc.uploadedAt}</strong>
-                </div>
+                {onExtractPowFromDoc && (
+                  <button
+                    onClick={() => onExtractPowFromDoc(selectedDoc)}
+                    className="px-3 py-1 bg-stone-900 text-white text-xs font-bold flex items-center gap-1"
+                  >
+                    <Sparkles className="w-3 h-3 text-amber-400" />
+                    <span>Sync to Project CPM Engine</span>
+                  </button>
+                )}
               </div>
 
-              <div className="space-y-1">
-                <span className="text-[11px] font-semibold text-slate-400 uppercase">Scope & Summary:</span>
-                <p className="text-slate-600 leading-relaxed font-sans">{selectedDoc.description}</p>
+              <div className="p-6 bg-[#FAF8F5] border border-stone-300 text-center space-y-3">
+                <Calendar className="w-10 h-10 text-stone-600 mx-auto" />
+                <h4 className="text-sm font-bold text-stone-900">{selectedDoc.title}</h4>
+                <p className="text-xs text-stone-600 max-w-md mx-auto">
+                  56-stage Gantt schedule with critical path early/late start constraints and resource leveling.
+                </p>
               </div>
             </div>
-
-            {/* CAD Layer Switchers for DWG */}
-            {selectedDoc.fileType === 'DWG' && (
-              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-sm text-slate-900">CAD Layers (Visibility)</h3>
-                  <span className="text-[10px] text-indigo-600 font-bold">AutoCAD / DWG</span>
-                </div>
-                <div className="space-y-1.5">
-                  {Object.keys(activeCadLayer).map((layer) => (
-                    <label
-                      key={layer}
-                      className="flex items-center justify-between p-2 rounded-xl bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer border border-slate-100"
-                    >
-                      <span className="font-mono text-[11px] font-semibold text-slate-700">{layer}</span>
-                      <input
-                        type="checkbox"
-                        checked={activeCadLayer[layer]}
-                        onChange={() => toggleCadLayer(layer)}
-                        className="rounded text-indigo-600 cursor-pointer w-4 h-4"
-                      />
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
+          )}
         </div>
-      ) : (
-        <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 shadow-2xs space-y-4">
-          <FolderOpen className="w-12 h-12 text-slate-300 mx-auto" />
-          <div className="space-y-1">
-            <h3 className="text-base font-bold text-slate-900">No Documents Uploaded Yet</h3>
-            <p className="text-xs text-slate-500">
-              Upload your engineering drawings, bill of quantities, statutory permits, or CPM files to inspect them inline.
-            </p>
-          </div>
-          <button
-            onClick={() => setShowUploadModal(true)}
-            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
-          >
-            + Upload Construction Document
-          </button>
-        </div>
-      )}
+      ) : null}
 
-      {/* Upload Document Modal */}
+      {/* MODAL: Upload or Update Document */}
       {showUploadModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-900/60 backdrop-blur-2xs animate-in fade-in duration-150">
+          <div
+            className="w-full max-w-lg bg-white border border-stone-300 p-6 shadow-xl max-h-[92vh] overflow-y-auto space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-stone-200">
               <div className="flex items-center gap-2">
-                <Upload className="w-5 h-5 text-indigo-600" />
-                <h3 className="font-bold text-base text-slate-900">Upload Project Document</h3>
+                <div className="w-8 h-8 bg-stone-900 text-white flex items-center justify-center font-bold text-xs">
+                  <Upload className="w-4 h-4" />
+                </div>
+                <h3 className="text-sm font-bold text-stone-900">
+                  {editingDocId ? 'Update Existing Project Document' : 'Upload Engineering Document / Drawing'}
+                </h3>
               </div>
+
               <button
                 onClick={() => setShowUploadModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                className="w-7 h-7 bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center border border-stone-300"
               >
-                <X className="w-5 h-5" />
+                ✕
               </button>
             </div>
 
-            <form onSubmit={handleUploadSubmit} className="space-y-4 text-xs">
+            <form onSubmit={handleUploadSubmit} className="space-y-3 text-xs">
+              {/* File Input Selection */}
+              <div className="space-y-1.5">
+                <label className="font-bold text-stone-700">Select File from Device (PDF, DWG, XLSX, CSV, MPP) *</label>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileSelection}
+                  accept=".pdf,.dwg,.dxf,.xlsx,.xls,.csv,.mpp,.doc,.docx"
+                  className="w-full p-2 border border-stone-300 bg-[#FAF8F5] text-xs file:mr-3 file:py-1 file:px-3 file:border file:border-stone-300 file:text-xs file:font-bold file:bg-white file:text-stone-800"
+                />
+                {selectedFilePayload && (
+                  <div className="p-2.5 bg-stone-50 border border-stone-300 text-[11px] flex items-center justify-between font-mono">
+                    <span className="truncate">{selectedFilePayload.name}</span>
+                    <span className="font-bold text-stone-900">{selectedFilePayload.sizeMb} MB</span>
+                  </div>
+                )}
+              </div>
+
               <div className="space-y-1">
-                <label className="font-bold text-slate-700">Document Title / Reference *</label>
+                <label className="font-bold text-stone-700">Document Title / Reference Code *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. STRUCT-COL-REBAR-REV2.DWG"
+                  placeholder="e.g. ARCH-GA-FL01-REV-D.DWG"
                   value={uploadTitle}
                   onChange={(e) => setUploadTitle(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-xs focus:ring-2 focus:ring-indigo-500"
+                  className="w-full p-2 border border-stone-300 bg-white font-mono"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-700">File Type Engine *</label>
+                  <label className="font-bold text-stone-700">File Type Engine</label>
                   <select
                     value={uploadType}
                     onChange={(e) => setUploadType(e.target.value as DocumentViewerType)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs"
+                    className="w-full p-2 border border-stone-300 bg-white"
                   >
-                    <option value="DWG">AutoCAD Drawing (.DWG)</option>
-                    <option value="EXCEL">Excel Bill of Quantities (.XLSX)</option>
-                    <option value="PDF">Statutory Permit / Drawing (.PDF)</option>
-                    <option value="MS_PROJECT">MS Project CPM Schedule (.MPP)</option>
+                    <option value="PDF">PDF Drawing / Permit</option>
+                    <option value="DWG">AutoCAD DWG / DXF</option>
+                    <option value="EXCEL">Excel BOQ / Spreadsheet</option>
+                    <option value="MS_PROJECT">MS Project CPM (.MPP)</option>
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-700">Category *</label>
+                  <label className="font-bold text-stone-700">Category</label>
                   <select
                     value={uploadCategory}
                     onChange={(e) => setUploadCategory(e.target.value as any)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs"
+                    className="w-full p-2 border border-stone-300 bg-white"
                   >
                     <option value="ARCHITECTURAL">Architectural</option>
                     <option value="STRUCTURAL">Structural</option>
-                    <option value="BOQ_FINANCE">BOQ & Valuation</option>
+                    <option value="BOQ_FINANCE">BOQ & Finance</option>
                     <option value="CPM_SCHEDULE">CPM Schedule</option>
                     <option value="STATUTORY_PERMITS">Statutory Permits</option>
                   </select>
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Uploaded By *</label>
-                <input
-                  type="text"
-                  value={uploadedByName}
-                  onChange={(e) => setUploadedByName(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="font-bold text-stone-700">Revision Version</label>
+                  <input
+                    type="text"
+                    value={uploadVersion}
+                    onChange={(e) => setUploadVersion(e.target.value)}
+                    className="w-full p-2 border border-stone-300 bg-white font-mono"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="font-bold text-stone-700">Author / Vetting Engineer</label>
+                  <input
+                    type="text"
+                    value={uploadedByName}
+                    onChange={(e) => setUploadedByName(e.target.value)}
+                    className="w-full p-2 border border-stone-300 bg-white"
+                  />
+                </div>
               </div>
 
               <div className="space-y-1">
-                <label className="font-bold text-slate-700">Description / Scope Notes</label>
+                <label className="font-bold text-stone-700">Description & Engineering Scope</label>
                 <textarea
                   rows={3}
-                  placeholder="Notes on revisions, approval stamps, or contractor instructions..."
+                  placeholder="Notes on approvals, drawing scale, or contractor specifications..."
                   value={uploadDescription}
                   onChange={(e) => setUploadDescription(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"
+                  className="w-full p-2 border border-stone-300 bg-white font-sans"
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+              <div className="pt-3 border-t border-stone-200 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowUploadModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer"
+                  className="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs cursor-pointer"
+                  className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-bold"
                 >
-                  Upload & Register Document
+                  {editingDocId ? 'Save Revisions' : 'Upload & Register Document'}
                 </button>
               </div>
             </form>

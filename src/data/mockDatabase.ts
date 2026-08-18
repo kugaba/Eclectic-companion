@@ -24,75 +24,7 @@ import {
   ProjectChannel,
 } from '../types';
 
-export const INITIAL_USERS: User[] = [
-  {
-    id: 'usr-admin-lead',
-    name: 'Engr. Babatunde Adeleke',
-    email: 'babatunde.adeleke@eclecticbuild.ng',
-    role: 'ADMIN',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-    phone: '+234 803 456 7890',
-    companyId: 'comp-eclectic',
-    companyName: 'Eclectic Engineering & Construction Ltd',
-    professionalTitle: 'Lead Project Director (FNSE, COREN)',
-  },
-  {
-    id: 'usr-site-engr',
-    name: 'Engr. Chioma Okonkwo',
-    email: 'chioma.okonkwo@eclecticbuild.ng',
-    role: 'STAFF',
-    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80',
-    phone: '+234 802 334 1122',
-    companyId: 'comp-eclectic',
-    companyName: 'Eclectic Engineering & Construction Ltd',
-    professionalTitle: 'Resident Site Engineer (COREN)',
-  },
-  {
-    id: 'usr-qs-lead',
-    name: 'QS Femi Balogun',
-    email: 'femi.balogun@apexcost.ng',
-    role: 'FINANCE',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-    phone: '+234 805 778 9900',
-    companyId: 'comp-apex-qs',
-    companyName: 'Apex Quantity Surveyors & Cost Consultants',
-    professionalTitle: 'Principal Quantity Surveyor (FNIQS, QSRBN)',
-  },
-  {
-    id: 'usr-struct-lead',
-    name: 'Engr. David Danjuma',
-    email: 'david.danjuma@matrixstructures.com',
-    role: 'MANAGER',
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
-    phone: '+234 818 900 1234',
-    companyId: 'comp-matrix-struct',
-    companyName: 'Matrix Structural Consultants',
-    professionalTitle: 'Senior Structural Design Lead (COREN)',
-  },
-  {
-    id: 'usr-arch-lead',
-    name: 'Arc. Zainab Al-Hassan',
-    email: 'zainab.alhassan@urbanform.ng',
-    role: 'MANAGER',
-    avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80',
-    phone: '+234 809 112 3344',
-    companyId: 'comp-urban-form',
-    companyName: 'UrbanForm Architecture Studio',
-    professionalTitle: 'Principal Architect (MNIA, ARCON)',
-  },
-  {
-    id: 'usr-artisan-foreman',
-    name: 'Malam Ibrahim Garba',
-    email: 'ibrahim.garba@eclecticbuild.ng',
-    role: 'ARTISAN',
-    avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80',
-    phone: '+234 813 555 6789',
-    companyId: 'comp-eclectic',
-    companyName: 'Eclectic Construction Trade Squad',
-    trade: 'Master Mason & Concrete Foreman',
-    professionalTitle: 'Lead Trade Artisan Foreman',
-  },
-];
+export const INITIAL_USERS: User[] = [];
 
 export const INITIAL_PROJECTS: Project[] = [];
 

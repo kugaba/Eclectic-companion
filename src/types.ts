@@ -3,7 +3,16 @@
  * Consolidated TypeScript Type Definitions
  */
 
-export type UserRole = 'ADMIN' | 'MANAGER' | 'STAFF' | 'FINANCE' | 'ARTISAN' | 'VENDOR';
+export type UserRole =
+  | 'ADMIN'
+  | 'MANAGER'
+  | 'STAFF'
+  | 'FINANCE'
+  | 'ARTISAN'
+  | 'VENDOR'
+  | 'ARCHITECT'
+  | 'ENGINEER'
+  | 'QS';
 
 export type NavigationTab =
   | 'OVERVIEW'
@@ -16,7 +25,9 @@ export type NavigationTab =
   | 'MARKETPLACE'
   | 'DEFECTS'
   | 'SITELOG'
-  | 'DOCUMENTS';
+  | 'DOCUMENTS'
+  | 'CATALOG'
+  | 'TEAM';
 
 export interface User {
   id: string;
@@ -59,6 +70,8 @@ export interface ProjectPermissions {
   canUploadDocuments: boolean; // Can upload CAD/DWG drawings and contracts
 }
 
+export type ProjectMemberPermissions = ProjectPermissions;
+
 export interface ProjectMember {
   id: string;
   projectId: string;
@@ -69,6 +82,8 @@ export interface ProjectMember {
   avatar?: string;
   company?: string;
   projectRole: ProjectMemberRole;
+  role?: UserRole;
+  jobTitle?: string;
   professionalDesignation?: string; // e.g. "COREN Registered Engineer", "TOPREC Town Planner"
   permissions: ProjectPermissions;
   invitedAt: string;
@@ -184,6 +199,29 @@ export interface POWStage {
   status: 'PENDING' | 'ACTIVE' | 'COMPLETED';
 }
 
+export interface TaskMaterialRequirement {
+  name: string;
+  quantity: number;
+  unit: string;
+  category?: string;
+  estimatedCostNgn?: number;
+  availableStock?: number;
+  isShortage?: boolean;
+}
+
+export interface TaskMachineryRequirement {
+  name: string;
+  count: number;
+  hoursNeeded?: number;
+  isAvailableOnSite?: boolean;
+}
+
+export interface TaskArtisanRequirement {
+  trade: string;
+  count: number;
+  leadName?: string;
+}
+
 export interface Task {
   id: string;
   projectId: string;
@@ -197,6 +235,9 @@ export interface Task {
   assignedTo?: string; // User ID or Name
   assignedUserRole?: UserRole;
   durationDays: number;
+  startDate?: string;
+  endDate?: string;
+  progress?: number; // 0 - 100%
   earlyStart: number;
   earlyFinish: number;
   lateStart: number;
@@ -204,6 +245,9 @@ export interface Task {
   totalFloat: number;
   isCritical: boolean;
   dependencies: string[]; // Task IDs
+  requiredMaterials?: TaskMaterialRequirement[];
+  requiredMachinery?: TaskMachineryRequirement[];
+  requiredArtisans?: TaskArtisanRequirement[];
   linkedPhotoId?: string;
   linkedDefectId?: string;
   requiresProfessionalReview?: boolean;
@@ -307,12 +351,12 @@ export interface SidapAssessment {
   projectId?: string;
   siteName: string;
   address: string;
-  lga: string; // Local Government Area (e.g. Eti-Osa, Ikeja, Lagos Island, Epe)
-  state: string; // Lagos State
+  lga: string; // Local Government Area / District across any Nigerian State
+  state: string; // Nigerian State / FCT
   coordinates: SiteCoordinate;
   boundaryPolygon: SiteCoordinate[];
   siteAreaSqm: number;
-  siteAreaPlots: number; // 1 plot approx 648 sqm in Lagos
+  siteAreaPlots: number; // State-specific regional plot calculations (e.g. 1000m² FCT, 648m² SW, 464m² East/SS)
   siteAreaHectares: number;
   
   // Proposal parameters
@@ -537,6 +581,8 @@ export interface DefectDetectionRun {
   };
 }
 
+export type DefectScanRun = DefectDetectionRun;
+
 // -------------------------------------------------------------
 // Module 4: Stakeholder Site Log & Digital Signatures
 // -------------------------------------------------------------
@@ -608,9 +654,16 @@ export interface DailySiteLog {
 }
 
 // -------------------------------------------------------------
-// Module 5: Document Viewers Hub
+// Module 5: Document Viewers Hub & BIM / Drawing Engine
 // -------------------------------------------------------------
-export type DocumentViewerType = 'PDF' | 'EXCEL' | 'DWG' | 'MS_PROJECT';
+export type DocumentViewerType =
+  | 'PDF'
+  | 'EXCEL'
+  | 'DWG'
+  | 'MS_PROJECT'
+  | 'IMAGE'
+  | 'WORD'
+  | 'CSV';
 
 export interface DocumentViewerAsset {
   id: string;
@@ -621,8 +674,119 @@ export interface DocumentViewerAsset {
   uploadedAt: string;
   uploadedBy: string;
   version: string;
-  category: 'ARCHITECTURAL' | 'STRUCTURAL' | 'MEP' | 'BOQ_FINANCE' | 'CPM_SCHEDULE' | 'STATUTORY_PERMITS';
+  category:
+    | 'ARCHITECTURAL'
+    | 'STRUCTURAL'
+    | 'MEP'
+    | 'BOQ_FINANCE'
+    | 'CPM_SCHEDULE'
+    | 'STATUTORY_PERMITS'
+    | 'SITE_PHOTOS'
+    | 'CONTRACTS';
   fileUrl: string;
+  dataUrl?: string; // Stored base64 Data URL for in-app PDF/image/CSV rendering
+  rawContent?: string; // Text/CSV parsed data if applicable
+  filePayload?: {
+    fileName: string;
+    mimeType?: string;
+    dataUrl?: string;
+    textContent?: string;
+  };
   description: string;
   meta: Record<string, any>;
 }
+
+// -------------------------------------------------------------
+// Module 6: Site Photos, Project Notes & Exportable Catalog Dossier
+// -------------------------------------------------------------
+export type PhotoCategory =
+  | 'FOUNDATION'
+  | 'SUPERSTRUCTURE'
+  | 'MEP'
+  | 'FINISHES'
+  | 'INSPECTION'
+  | 'DELIVERY'
+  | 'DEFECT'
+  | 'GENERAL';
+
+export interface SitePhotoItem {
+  id: string;
+  projectId: string;
+  url: string;
+  title: string;
+  caption?: string;
+  zone: string;
+  category: PhotoCategory;
+  timestamp: string;
+  authorName: string;
+  authorRole: UserRole;
+  gpsLocation?: { lat: number; lng: number };
+  tags: string[];
+  isFeaturedInCatalog: boolean;
+  linkedTaskId?: string;
+}
+
+export interface ProjectNoteItem {
+  id: string;
+  projectId: string;
+  title: string;
+  content: string;
+  authorName: string;
+  authorRole: UserRole;
+  timestamp: string;
+  category: 'ENGINEERING' | 'COMMERCIAL' | 'SAFETY' | 'GENERAL';
+  isPinned: boolean;
+  attachments?: string[]; // URLs or Photo IDs
+}
+
+export interface SiteCatalogDossier {
+  id: string;
+  projectId: string;
+  projectName: string;
+  generatedDate: string;
+  compiledBy: string;
+  title: string;
+  coverImage?: string;
+  selectedPhotoIds: string[];
+  selectedNoteIds: string[];
+  includeQASummary: boolean;
+  includeMaterialDeliveries: boolean;
+  signOffEngineerName?: string;
+  signOffHash?: string;
+}
+
+export interface ExtractedScheduleStage {
+  stageNumber?: number;
+  name: string;
+  description: string;
+  plannedDurationDays?: number;
+  durationDays?: number;
+  startDay?: number;
+  isCritical?: boolean;
+  tasks?: ExtractedScheduleTask[];
+}
+
+export interface ExtractedScheduleTask {
+  title: string;
+  description?: string;
+  stageName?: string;
+  stageIndex?: number;
+  trade: string;
+  durationDays: number;
+  isCritical: boolean;
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  materials?: Array<{ name: string; quantity: number; unit: string }>;
+  requiredMaterials?: Array<{ name: string; quantity: number; unit: string }>;
+  machinery?: Array<{ name: string; count: number }>;
+  requiredMachinery?: Array<{ name: string; count: number }>;
+  artisans?: Array<{ trade: string; count: number }>;
+  requiredArtisans?: Array<{ trade: string; count: number }>;
+}
+
+export interface ExtractedScheduleResult {
+  scheduleSummary?: string;
+  totalEstimatedDays?: number;
+  stages: ExtractedScheduleStage[];
+  tasks?: ExtractedScheduleTask[];
+}
+

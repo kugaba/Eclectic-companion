@@ -123,112 +123,7 @@ const DEFAULT_PERMISSIONS_BY_ROLE: Record<UserRole, ProjectPermissions> = {
   },
 };
 
-const INITIAL_MEMBERS: ProjectMember[] = [
-  {
-    id: 'mem-01',
-    userId: 'user-01',
-    projectId: 'prj-sample-01',
-    name: 'Engr. Babatunde Adeleke',
-    email: 'vickysporty2021@gmail.com',
-    projectRole: 'SITE_ENGINEER',
-    role: 'ADMIN',
-    company: 'Eclectic Design & Build Ltd',
-    jobTitle: 'Principal Project Director & Lead Structural Engineer (COREN/FNSE)',
-    professionalDesignation: 'COREN Registered Structural Engineer',
-    invitedAt: '2026-08-01',
-    invitedByUserId: 'usr-admin',
-    invitedByUserName: 'Lead Admin',
-    status: 'ACTIVE',
-    permissions: {
-      canViewFinance: true,
-      canEditFinance: true,
-      canEditSchedule: true,
-      canSignSiteLogs: true,
-      canApproveDefects: true,
-      canManageTeam: true,
-      canUploadDocuments: true,
-      isAdmin: true,
-    },
-  },
-  {
-    id: 'mem-02',
-    userId: 'user-02',
-    projectId: 'prj-sample-01',
-    name: 'Arc. Zainab Al-Hassan',
-    email: 'zainab.alhassan@eclectic-ng.com',
-    projectRole: 'ARCHITECT',
-    role: 'ARCHITECT',
-    company: 'Studio Al-Hassan Architects (ARCON)',
-    jobTitle: 'Lead Project Architect',
-    professionalDesignation: 'ARCON Registered Architect',
-    invitedAt: '2026-08-03',
-    invitedByUserId: 'usr-admin',
-    invitedByUserName: 'Engr. Babatunde Adeleke',
-    status: 'ACTIVE',
-    permissions: {
-      canViewFinance: true,
-      canEditFinance: false,
-      canEditSchedule: true,
-      canSignSiteLogs: true,
-      canApproveDefects: true,
-      canManageTeam: false,
-      canUploadDocuments: true,
-      isAdmin: false,
-    },
-  },
-  {
-    id: 'mem-03',
-    userId: 'user-03',
-    projectId: 'prj-sample-01',
-    name: 'QS Femi Balogun',
-    email: 'femi.balogun@apexquantities.ng',
-    projectRole: 'QUANTITY_SURVEYOR',
-    role: 'QS',
-    company: 'Apex Quantity Surveyors (QSRBN)',
-    jobTitle: 'Senior Quantity Surveyor & Cost Controller',
-    professionalDesignation: 'QSRBN Registered Quantity Surveyor',
-    invitedAt: '2026-08-05',
-    invitedByUserId: 'usr-admin',
-    invitedByUserName: 'Engr. Babatunde Adeleke',
-    status: 'ACTIVE',
-    permissions: {
-      canViewFinance: true,
-      canEditFinance: true,
-      canEditSchedule: false,
-      canSignSiteLogs: false,
-      canApproveDefects: false,
-      canManageTeam: false,
-      canUploadDocuments: true,
-      isAdmin: false,
-    },
-  },
-  {
-    id: 'mem-04',
-    userId: 'user-04',
-    projectId: 'prj-sample-01',
-    name: 'Chief Emeka Okonkwo',
-    email: 'emeka.okonkwo@holdingcorp.ng',
-    projectRole: 'CLIENT_REP',
-    role: 'STAFF',
-    company: 'Okonkwo Holdings & Asset Mgmt',
-    jobTitle: 'Client Representative / Project Sponsor',
-    professionalDesignation: 'Project Promoter',
-    invitedAt: '2026-08-08',
-    invitedByUserId: 'usr-admin',
-    invitedByUserName: 'Engr. Babatunde Adeleke',
-    status: 'ACTIVE',
-    permissions: {
-      canViewFinance: true,
-      canEditFinance: false,
-      canEditSchedule: false,
-      canSignSiteLogs: false,
-      canApproveDefects: false,
-      canManageTeam: false,
-      canUploadDocuments: false,
-      isAdmin: false,
-    },
-  },
-];
+const INITIAL_MEMBERS: ProjectMember[] = [];
 
 export const ProjectTeamView: React.FC<ProjectTeamViewProps> = ({
   project,
@@ -538,6 +433,27 @@ export const ProjectTeamView: React.FC<ProjectTeamViewProps> = ({
             </div>
           </div>
         ))}
+
+        {filteredMembers.length === 0 && (
+          <div className="p-8 text-center bg-white border border-dashed border-stone-300 rounded-2xl space-y-3">
+            <div className="w-12 h-12 bg-stone-100 text-stone-500 rounded-full flex items-center justify-center mx-auto">
+              <Users className="w-6 h-6" />
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-stone-800">No Team Members Added</h4>
+              <p className="text-xs text-stone-500 max-w-sm mx-auto mt-1">
+                Your project team roster is currently empty. Add your site engineers, architects, QS, and trade contractors.
+              </p>
+            </div>
+            <button
+              onClick={handleOpenAdd}
+              className="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold inline-flex items-center gap-2 transition-colors cursor-pointer rounded-lg shadow-2xs"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Invite First Team Member</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Add / Edit Member Modal */}

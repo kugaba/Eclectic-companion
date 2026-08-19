@@ -35,78 +35,9 @@ interface SitePhotosAndCatalogModuleProps {
   onAttachToDailyReport?: (summary: string) => void;
 }
 
-const SAMPLE_INITIAL_PHOTOS: SitePhotoItem[] = [
-  {
-    id: 'photo-1',
-    projectId: 'prj-sample-01',
-    url: 'https://images.unsplash.com/photo-1541888946425-d0fbb180c5f5?auto=format&fit=crop&w=1200&q=80',
-    title: 'Raft Foundation Blinding & Concrete Pour (Axis 1-8)',
-    caption: 'Continuous placement of C25 blinding concrete with 50mm cover spacers verified by structural engineer.',
-    zone: 'Substructure / Grid A-D',
-    category: 'FOUNDATION',
-    timestamp: '2026-08-14 09:30',
-    authorName: 'Engr. Babatunde Adeleke',
-    authorRole: 'STAFF',
-    gpsLocation: { lat: 6.4281, lng: 3.4219 },
-    tags: ['Blinding', 'Concrete C25', 'Substructure', 'Laser Leveled'],
-    isFeaturedInCatalog: true,
-  },
-  {
-    id: 'photo-2',
-    projectId: 'prj-sample-01',
-    url: 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=1200&q=80',
-    title: 'High Yield Y16 Rebar Column Cage Fabrication & Splice Links',
-    caption: 'Verification of 40-diameter lap lengths and helical link spacing (150mm c/c) prior to formwork closing.',
-    zone: 'Ground Floor Columns',
-    category: 'SUPERSTRUCTURE',
-    timestamp: '2026-08-15 14:15',
-    authorName: 'Engr. Babatunde Adeleke',
-    authorRole: 'STAFF',
-    gpsLocation: { lat: 6.4282, lng: 3.4221 },
-    tags: ['Y16 Rebar', 'Column Ties', 'COREN Vetting', 'Quality QA'],
-    isFeaturedInCatalog: true,
-  },
-  {
-    id: 'photo-3',
-    projectId: 'prj-sample-01',
-    url: 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=1200&q=80',
-    title: 'PVC Electrical Conduit First-Fix Rough-In on Suspended Deck',
-    caption: 'Heavy gauge conduits routed through beam stirrups before upper deck slab mesh placement.',
-    zone: 'First Floor Suspended Slab',
-    category: 'MEP',
-    timestamp: '2026-08-16 11:00',
-    authorName: 'Site Electrical Lead',
-    authorRole: 'ARTISAN',
-    gpsLocation: { lat: 6.4283, lng: 3.422 },
-    tags: ['MEP 1st Fix', 'Electrical Conduit', 'Deck Shuttering'],
-    isFeaturedInCatalog: true,
-  },
-];
+const SAMPLE_INITIAL_PHOTOS: SitePhotoItem[] = [];
 
-const SAMPLE_INITIAL_NOTES: ProjectNoteItem[] = [
-  {
-    id: 'note-1',
-    projectId: 'prj-sample-01',
-    title: 'Geotechnical Soil Bearing Verification & Raft Design Grounding',
-    content: 'Subsoil testing by Nigerian Geotechnical Testing Bureau confirmed allowable bearing pressure of 145 kN/m² at 1.80m depth. Raft foundation slab thickness confirmed at 450mm with Xypex crystalline waterproofing additive.',
-    authorName: 'Engr. Babatunde Adeleke',
-    authorRole: 'STAFF',
-    timestamp: '2026-08-12 16:45',
-    category: 'ENGINEERING',
-    isPinned: true,
-  },
-  {
-    id: 'note-2',
-    projectId: 'prj-sample-01',
-    title: 'Standard Batch Concrete Slump & Cube Crushing Test Protocol',
-    content: 'Mandatory 6-cube sampling for every 20m³ pour. 3 cubes crushed at 7 days (must exceed 18 N/mm²), 3 cubes at 28 days (target 25-30 N/mm²). Slump test threshold set between 75mm - 100mm.',
-    authorName: 'QS Femi Balogun',
-    authorRole: 'FINANCE',
-    timestamp: '2026-08-14 08:20',
-    category: 'COMMERCIAL',
-    isPinned: false,
-  },
-];
+const SAMPLE_INITIAL_NOTES: ProjectNoteItem[] = [];
 
 export const SitePhotosAndCatalogModule: React.FC<SitePhotosAndCatalogModuleProps> = ({
   project,
@@ -685,7 +616,7 @@ export const SitePhotosAndCatalogModule: React.FC<SitePhotosAndCatalogModuleProp
                 </div>
                 <div className="p-3 bg-[#FAF8F5] border border-stone-200">
                   <div className="text-[10px] text-stone-500 font-bold uppercase">Lead Engineer</div>
-                  <div className="text-lg font-bold text-stone-900 truncate">{project?.siteEngineer || 'Engr. Babatunde'}</div>
+                  <div className="text-lg font-bold text-stone-900 truncate">{project?.siteEngineer || 'Lead Project Engineer'}</div>
                   <div className="text-[10px] text-stone-500">Registered Professional</div>
                 </div>
               </div>
@@ -767,7 +698,7 @@ export const SitePhotosAndCatalogModule: React.FC<SitePhotosAndCatalogModuleProp
 
               <div className="space-y-2">
                 <div className="text-[10px] text-stone-500 font-bold uppercase">Approved by Project Director:</div>
-                <div className="font-bold text-stone-900 text-sm">Engr. Babatunde Adeleke (FNSE)</div>
+                <div className="font-bold text-stone-900 text-sm">{project?.client || 'Project Lead / Director'}</div>
                 <div className="text-xs text-stone-600">Project Director / Lead Consultant</div>
                 <div className="h-12 border-b border-dashed border-stone-400 flex items-end pb-1 text-[11px] text-stone-400 italic">
                   Digital Verification Verified & Sealed

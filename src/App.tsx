@@ -52,6 +52,7 @@ import {
   SitePhotoItem,
   ProjectNoteItem,
   ProjectContact,
+  DeliveryRecord,
 } from './types';
 import {
   INITIAL_PROJECTS,
@@ -59,6 +60,7 @@ import {
   INITIAL_TASKS,
   INITIAL_RECEIPTS,
   INITIAL_INVENTORY,
+  INITIAL_DELIVERIES,
   INITIAL_SIDAP_ASSESSMENTS,
   INITIAL_MARKETPLACE_PRODUCTS,
   INITIAL_VENDORS,
@@ -95,6 +97,27 @@ import { GeoBIMModule } from './components/geobim/GeoBIMModule';
 import { CommandPalette } from './components/common/CommandPalette';
 import { LoginPage } from './components/auth/LoginPage';
 import { triggerHaptic } from './utils/haptics';
+
+// Purge any legacy cached sample data from previous development builds
+const purgeLegacyMockData = () => {
+  try {
+    const PURGE_KEY = 'eclectic_pure_blank_slate_v5';
+    if (localStorage.getItem(PURGE_KEY) !== 'true') {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith('eclectic_') || k.startsWith('ecp_'))) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+      localStorage.setItem(PURGE_KEY, 'true');
+    }
+  } catch (e) {
+    console.warn('Storage purge error', e);
+  }
+};
+purgeLegacyMockData();
 
 // Safe LocalStorage State Helper with Quota Protection
 const loadStoredData = <T,>(key: string, fallback: T): T => {
@@ -187,26 +210,8 @@ export const App: React.FC = () => {
     return loadStoredData<InventoryItem[]>('eclectic_inventory', INITIAL_INVENTORY);
   });
 
-  const [deliveries, setDeliveries] = useState(() => {
-    return loadStoredData('eclectic_deliveries', [
-      {
-        id: 'del-001',
-        materialId: 'mat-001',
-        materialName: 'Dangote 42.5R Portland Cement',
-        quantity: 300,
-        unit: 'bags',
-        supplier: 'BuildWell Supplies Ltd',
-        driverName: 'Ibrahim Lawal',
-        vehiclePlate: 'ABC-458-XY',
-        deliveryNoteNumber: 'DN-99428',
-        waybillNumber: 'WB-7721',
-        destinationLocation: 'Plot 42, Central Block A, Garki II',
-        expectedDate: '2026-08-16',
-        status: 'DISPATCHED' as const,
-        receivedBy: '',
-        qualityCheckPassed: false,
-      },
-    ]);
+  const [deliveries, setDeliveries] = useState<DeliveryRecord[]>(() => {
+    return loadStoredData<DeliveryRecord[]>('eclectic_deliveries', INITIAL_DELIVERIES);
   });
 
   const [sidapAssessments, setSidapAssessments] = useState<SidapAssessment[]>(() => {

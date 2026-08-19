@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -10,10 +10,17 @@ import {
   ScanEye,
   FileSignature,
   FileSpreadsheet,
-  ShieldCheck,
+  Compass,
+  FileText,
+  Camera,
+  Users,
+  PhoneCall,
+  ChevronLeft,
   ChevronRight,
+  Sparkles,
 } from 'lucide-react';
 import { NavigationTab } from '../../types';
+import { triggerHaptic } from '../../utils/haptics';
 
 interface SidebarProps {
   activeTab: NavigationTab;
@@ -21,6 +28,19 @@ interface SidebarProps {
   pendingTasksCount: number;
   activeDefectCount: number;
   openInstructionsCount: number;
+  contactsCount?: number;
+}
+
+interface NavSection {
+  title: string;
+  items: Array<{
+    id: NavigationTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: string | number;
+    badgeColor?: string;
+    tag?: string;
+  }>;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -29,255 +49,190 @@ export const Sidebar: React.FC<SidebarProps> = ({
   pendingTasksCount,
   activeDefectCount,
   openInstructionsCount,
+  contactsCount,
 }) => {
+  const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const SECTIONS: NavSection[] = [
+    {
+      title: 'Plan & Cost',
+      items: [
+        { id: 'OVERVIEW', label: 'Project Dashboard', icon: LayoutDashboard },
+        {
+          id: 'BOQ',
+          label: 'BOQ & Artisan Rates',
+          icon: FileSpreadsheet,
+          tag: '70% AI',
+          badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
+        },
+        { id: 'POW', label: 'Program of Works (CPM)', icon: CalendarDays, tag: 'Gantt' },
+        { id: 'FINANCE', label: 'Finance & Receipts OCR', icon: Receipt },
+      ],
+    },
+    {
+      title: 'Field & Site AR',
+      items: [
+        {
+          id: 'GEOBIM',
+          label: 'Geo-BIM AR 3D Verify',
+          icon: Compass,
+          tag: '3D AR',
+          badgeColor: 'bg-sky-100 text-sky-800 border-sky-200',
+        },
+        {
+          id: 'DEFECTS',
+          label: 'AI Defect Scanner',
+          icon: ScanEye,
+          badge: activeDefectCount > 0 ? activeDefectCount : undefined,
+          badgeColor: 'bg-rose-100 text-rose-700 font-bold',
+        },
+        {
+          id: 'SITELOG',
+          label: 'Site Log & Signatures',
+          icon: FileSignature,
+          badge: openInstructionsCount > 0 ? openInstructionsCount : undefined,
+          badgeColor: 'bg-amber-100 text-amber-800',
+        },
+      ],
+    },
+    {
+      title: 'Execution & Logistics',
+      items: [
+        {
+          id: 'TASKS',
+          label: 'Work Tasks & Kanban',
+          icon: CheckSquare,
+          badge: pendingTasksCount > 0 ? pendingTasksCount : undefined,
+          badgeColor: 'bg-stone-200 text-stone-800 font-bold',
+        },
+        { id: 'INVENTORY', label: 'Inventory & Deliveries', icon: Package },
+        { id: 'MARKETPLACE', label: 'Materials Marketplace', icon: Store },
+      ],
+    },
+    {
+      title: 'Intelligence & Specs',
+      items: [
+        {
+          id: 'CONTACTS',
+          label: 'Project Contacts & Roster',
+          icon: PhoneCall,
+          badge: contactsCount && contactsCount > 0 ? contactsCount : undefined,
+          badgeColor: 'bg-emerald-100 text-emerald-800 font-bold',
+        },
+        { id: 'TEAM', label: 'Project Team & RBAC', icon: Users },
+        { id: 'DOCUMENTS', label: 'Document Hub & CAD', icon: FileText },
+        { id: 'CATALOG', label: 'Photos & Catalog', icon: Camera },
+        { id: 'SIDAP', label: 'SIDAP Feasibility', icon: MapPin, tag: 'AI' },
+      ],
+    },
+  ];
+
   return (
-    <aside id="app-sidebar" className="w-64 shrink-0 bg-[#FAF8F5] text-stone-800 flex flex-col justify-between border-r border-stone-200">
-      <div className="py-4 flex flex-col gap-5 overflow-y-auto">
-        {/* Core Project Suite */}
-        <div>
-          <div className="px-5 mb-2 text-[10px] font-bold text-stone-500 uppercase tracking-wider flex items-center justify-between">
-            <span>Core Suite</span>
-            <span className="text-stone-700 font-mono text-[10px] font-bold">PRO</span>
+    <aside
+      id="app-sidebar"
+      className={`shrink-0 bg-white border-r border-stone-200/80 flex flex-col justify-between transition-all duration-300 select-none ${
+        isCollapsed ? 'w-16' : 'w-60 lg:w-64'
+      }`}
+    >
+      {/* Navigation Sections */}
+      <div className="py-3 px-2 flex flex-col gap-4 overflow-y-auto overflow-x-hidden flex-1">
+        {SECTIONS.map((section, idx) => (
+          <div key={idx}>
+            {!isCollapsed && (
+              <div className="px-3 mb-1.5 text-[10px] font-bold text-stone-400 uppercase tracking-wider">
+                {section.title}
+              </div>
+            )}
+            {isCollapsed && <div className="h-px bg-stone-100 my-2 mx-2" />}
+
+            <div className="space-y-0.5">
+              {section.items.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+
+                return (
+                  <button
+                    key={item.id}
+                    id={`nav-${item.id.toLowerCase()}`}
+                    onClick={() => {
+                      triggerHaptic(15);
+                      onTabChange(item.id);
+                    }}
+                    title={isCollapsed ? item.label : undefined}
+                    className={`w-full flex items-center ${
+                      isCollapsed ? 'justify-center p-2.5' : 'justify-between px-3 py-2'
+                    } rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-stone-900 text-white shadow-xs'
+                        : 'text-stone-600 hover:bg-stone-100 hover:text-stone-950'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 transition-colors ${
+                          isActive
+                            ? 'text-[#C5B49D]'
+                            : 'text-stone-500 group-hover:text-stone-800'
+                        }`}
+                      />
+                      {!isCollapsed && (
+                        <span className="truncate text-left">{item.label}</span>
+                      )}
+                    </div>
+
+                    {!isCollapsed && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {item.tag && (
+                          <span
+                            className={`text-[9px] font-bold px-1.5 py-0.2 rounded-md border ${
+                              isActive
+                                ? 'bg-stone-800 text-[#E6DDD2] border-stone-700'
+                                : item.badgeColor || 'bg-stone-100 text-stone-600 border-stone-200'
+                            }`}
+                          >
+                            {item.tag}
+                          </span>
+                        )}
+                        {item.badge !== undefined && (
+                          <span
+                            className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded-full ${
+                              isActive
+                                ? 'bg-stone-800 text-white'
+                                : item.badgeColor || 'bg-stone-100 text-stone-700'
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <nav className="space-y-1 px-3">
-            <button
-              id="nav-overview"
-              onClick={() => onTabChange('OVERVIEW')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'OVERVIEW'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <LayoutDashboard className="w-4 h-4" />
-                <span>Project Dashboard</span>
-              </div>
-              {activeTab === 'OVERVIEW' && <ChevronRight className="w-3.5 h-3.5" />}
-            </button>
-
-            <button
-              id="nav-pow"
-              onClick={() => onTabChange('POW')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'POW'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <CalendarDays className="w-4 h-4" />
-                <span>Program of Works (CPM)</span>
-              </div>
-              <span className={`text-[10px] px-1.5 py-0.5 font-mono border ${activeTab === 'POW' ? 'bg-stone-800 text-stone-200 border-stone-700' : 'bg-white text-stone-600 border-stone-300'}`}>
-                Gantt
-              </span>
-            </button>
-
-            <button
-              id="nav-tasks"
-              onClick={() => onTabChange('TASKS')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'TASKS'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <CheckSquare className="w-4 h-4" />
-                <span>Work Tracking & Tasks</span>
-              </div>
-              {pendingTasksCount > 0 && (
-                <span className={`text-[10px] px-1.5 py-0.5 font-bold ${activeTab === 'TASKS' ? 'bg-stone-700 text-white' : 'bg-stone-200 text-stone-800 border border-stone-300'}`}>
-                  {pendingTasksCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              id="nav-finance"
-              onClick={() => onTabChange('FINANCE')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'FINANCE'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Receipt className="w-4 h-4" />
-                <span>Finance & OCR Receipts</span>
-              </div>
-              <span className={`text-[10px] font-bold ${activeTab === 'FINANCE' ? 'text-stone-200' : 'text-stone-600'}`}>₦ / $</span>
-            </button>
-
-            <button
-              id="nav-inventory"
-              onClick={() => onTabChange('INVENTORY')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'INVENTORY'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Package className="w-4 h-4" />
-                <span>Inventory & Deliveries</span>
-              </div>
-            </button>
-          </nav>
-        </div>
-
-        {/* Specialized Modules */}
-        <div>
-          <div className="px-5 mb-2 text-[10px] font-bold text-stone-500 uppercase tracking-wider flex items-center justify-between">
-            <span>Enterprise Modules</span>
-            <span className="text-stone-600 text-[10px] font-bold">5 Modules</span>
-          </div>
-          <nav className="space-y-1 px-3">
-            <button
-              id="nav-sidap"
-              onClick={() => onTabChange('SIDAP')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'SIDAP'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <MapPin className="w-4 h-4 text-stone-600" />
-                <span>SIDAP Site Assessment</span>
-              </div>
-              <span className={`text-[9px] px-1 py-0.5 font-bold border ${activeTab === 'SIDAP' ? 'bg-stone-800 text-white border-stone-700' : 'bg-white text-stone-700 border-stone-300'}`}>
-                GIS
-              </span>
-            </button>
-
-            <button
-              id="nav-marketplace"
-              onClick={() => onTabChange('MARKETPLACE')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'MARKETPLACE'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Store className="w-4 h-4 text-stone-600" />
-                <span>Material Marketplace</span>
-              </div>
-              <span className={`text-[9px] px-1 py-0.5 font-bold border ${activeTab === 'MARKETPLACE' ? 'bg-stone-800 text-white border-stone-700' : 'bg-white text-stone-700 border-stone-300'}`}>
-                Radar
-              </span>
-            </button>
-
-            <button
-              id="nav-defects"
-              onClick={() => onTabChange('DEFECTS')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'DEFECTS'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <ScanEye className="w-4 h-4 text-stone-600" />
-                <span>AI Defect & Safety</span>
-              </div>
-              {activeDefectCount > 0 ? (
-                <span className="text-[10px] px-1.5 py-0.5 bg-stone-700 text-white font-bold">
-                  {activeDefectCount}
-                </span>
-              ) : (
-                <span className="text-[9px] text-stone-400 font-mono">Vision</span>
-              )}
-            </button>
-
-            <button
-              id="nav-sitelog"
-              onClick={() => onTabChange('SITELOG')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'SITELOG'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <FileSignature className="w-4 h-4 text-stone-600" />
-                <span>Site Log & Signatures</span>
-              </div>
-              {openInstructionsCount > 0 && (
-                <span className="text-[10px] px-1.5 py-0.5 bg-stone-200 text-stone-800 border border-stone-300 font-bold">
-                  {openInstructionsCount} Open
-                </span>
-              )}
-            </button>
-
-            <button
-              id="nav-documents"
-              onClick={() => onTabChange('DOCUMENTS')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'DOCUMENTS'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <FileSpreadsheet className="w-4 h-4 text-stone-600" />
-                <span>Document Viewers Hub</span>
-              </div>
-              <span className={`text-[9px] px-1 py-0.5 font-mono border ${activeTab === 'DOCUMENTS' ? 'bg-stone-800 text-white border-stone-700' : 'bg-white text-stone-700 border-stone-300'}`}>
-                CAD/BOQ
-              </span>
-            </button>
-
-            <button
-              id="nav-catalog"
-              onClick={() => onTabChange('CATALOG')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'CATALOG'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Package className="w-4 h-4 text-stone-600" />
-                <span>Photos, Notes & Catalog</span>
-              </div>
-              <span className={`text-[9px] px-1 py-0.5 font-mono border ${activeTab === 'CATALOG' ? 'bg-stone-800 text-white border-stone-700' : 'bg-white text-stone-700 border-stone-300'}`}>
-                Dossier
-              </span>
-            </button>
-
-            <button
-              id="nav-team"
-              onClick={() => onTabChange('TEAM')}
-              className={`w-full flex items-center justify-between px-3 py-2 text-xs font-semibold transition-colors cursor-pointer border ${
-                activeTab === 'TEAM'
-                  ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
-                  : 'text-stone-700 hover:bg-white hover:text-stone-950 border-transparent'
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-stone-600" />
-                <span>Project Team & RBAC</span>
-              </div>
-              <span className={`text-[9px] px-1 py-0.5 font-mono border ${activeTab === 'TEAM' ? 'bg-stone-800 text-white border-stone-700' : 'bg-white text-stone-700 border-stone-300'}`}>
-                Access
-              </span>
-            </button>
-          </nav>
-        </div>
+        ))}
       </div>
 
-      {/* Footer Info & Security Seal */}
-      <div className="p-3 m-3 bg-white border border-stone-200 text-xs">
-        <div className="flex items-center gap-2 mb-1 text-stone-900 font-bold">
-          <ShieldCheck className="w-4 h-4 text-stone-700 shrink-0" />
-          <span className="text-[11px]">Integrity Verified</span>
-        </div>
-        <p className="text-[10px] text-stone-500 leading-relaxed">
-          SHA-256 tamper-evident digital sign-off and Merkle root daily ledger active.
-        </p>
+      {/* Collapse Toggle Footer */}
+      <div className="p-2 border-t border-stone-100 bg-[#FDFCFB]">
+        <button
+          onClick={() => {
+            triggerHaptic(10);
+            setIsCollapsed(!isCollapsed);
+          }}
+          className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-stone-500 hover:text-stone-900 hover:bg-stone-100 text-xs font-semibold transition-colors"
+          title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+        >
+          {isCollapsed ? (
+            <ChevronRight className="w-4 h-4" />
+          ) : (
+            <>
+              <ChevronLeft className="w-4 h-4" />
+              <span className="text-[11px] text-stone-400">Collapse menu</span>
+            </>
+          )}
+        </button>
       </div>
     </aside>
   );

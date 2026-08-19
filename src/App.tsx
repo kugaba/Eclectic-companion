@@ -50,7 +50,8 @@ import {
   ProjectMember,
   UserRole,
   SitePhotoItem,
-  ProjectNoteItem
+  ProjectNoteItem,
+  ProjectContact,
 } from './types';
 import {
   INITIAL_PROJECTS,
@@ -66,12 +67,12 @@ import {
   INITIAL_DAILY_SITE_LOGS,
   INITIAL_DOCUMENT_ASSETS,
   INITIAL_USERS,
+  INITIAL_PROJECT_CONTACTS,
 } from './data';
 import { Header } from './components/common/Header';
 import { Sidebar } from './components/common/Sidebar';
 import { AndroidBottomNav } from './components/common/AndroidBottomNav';
 import { AndroidFAB } from './components/common/AndroidFAB';
-import { AndroidStatusBar } from './components/common/AndroidStatusBar';
 import { AndroidInstallModal } from './components/common/AndroidInstallModal';
 import { CreateProjectModal } from './components/common/CreateProjectModal';
 import { ConstructionWatermark } from './components/common/ConstructionWatermark';
@@ -88,6 +89,10 @@ import { DocumentViewersHub } from './components/documents/DocumentViewersHub';
 import { LookaheadDispatchModal } from './components/notifications/LookaheadDispatchModal';
 import { SitePhotosAndCatalogModule } from './components/catalog/SitePhotosAndCatalogModule';
 import { ProjectTeamView } from './components/team/ProjectTeamView';
+import { ProjectContactsModule } from './components/contacts/ProjectContactsModule';
+import { BOQModule } from './components/boq/BOQModule';
+import { GeoBIMModule } from './components/geobim/GeoBIMModule';
+import { CommandPalette } from './components/common/CommandPalette';
 import { LoginPage } from './components/auth/LoginPage';
 import { triggerHaptic } from './utils/haptics';
 
@@ -148,6 +153,7 @@ export const App: React.FC = () => {
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [showDailyReportModal, setShowDailyReportModal] = useState(false);
   const [showLookaheadModal, setShowLookaheadModal] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
 
   // Users list (can include current user and team members)
   const [users, setUsers] = useState<User[]>(() => {
@@ -157,9 +163,9 @@ export const App: React.FC = () => {
   // Navigation
   const [activeTab, setActiveTab] = useState<NavigationTab>('OVERVIEW');
 
-  // Device Layout Mode - Defaults to portrait mobile phone mode as requested
+  // Device Layout Mode - Defaults to responsive mode for fluid desktop/mobile experience
   const [deviceMode, setDeviceMode] = useState<'phone' | 'tablet' | 'responsive'>(() => {
-    return loadStoredData<'phone' | 'tablet' | 'responsive'>('eclectic_device_mode', 'phone');
+    return loadStoredData<'phone' | 'tablet' | 'responsive'>('eclectic_device_mode', 'responsive');
   });
 
   const [docToExtractForPow, setDocToExtractForPow] = useState<DocumentViewerAsset | null>(null);
@@ -231,6 +237,10 @@ export const App: React.FC = () => {
     return loadStoredData<DocumentViewerAsset[]>('eclectic_documents', INITIAL_DOCUMENT_ASSETS);
   });
 
+  const [contacts, setContacts] = useState<ProjectContact[]>(() => {
+    return loadStoredData<ProjectContact[]>('eclectic_project_contacts', INITIAL_PROJECT_CONTACTS);
+  });
+
   // Save deviceMode to localStorage
   useEffect(() => {
     saveStoredData('eclectic_device_mode', deviceMode);
@@ -292,6 +302,23 @@ export const App: React.FC = () => {
   useEffect(() => {
     saveStoredData('eclectic_documents', documents);
   }, [documents]);
+
+  useEffect(() => {
+    saveStoredData('eclectic_project_contacts', contacts);
+  }, [contacts]);
+
+  // Project Contacts Handlers
+  const handleAddContact = (contact: ProjectContact) => {
+    setContacts((prev) => [contact, ...prev]);
+  };
+
+  const handleUpdateContact = (updated: ProjectContact) => {
+    setContacts((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+  };
+
+  const handleDeleteContact = (contactId: string) => {
+    setContacts((prev) => prev.filter((c) => c.id !== contactId));
+  };
 
   // Handler for User Login / Logout
   const handleLogin = (user: User) => {
@@ -464,17 +491,20 @@ export const App: React.FC = () => {
 
   const MODULE_NAV_LIST: Array<{ id: NavigationTab; name: string; number: number }> = [
     { id: 'OVERVIEW', name: 'Overview', number: 1 },
-    { id: 'POW', name: 'Program of Works (CPM)', number: 2 },
-    { id: 'TASKS', name: 'Tasks & Site Work', number: 3 },
-    { id: 'FINANCE', name: 'Finance & Receipts', number: 4 },
-    { id: 'INVENTORY', name: 'Inventory & Deliveries', number: 5 },
-    { id: 'SIDAP', name: 'SIDAP Feasibility', number: 6 },
-    { id: 'MARKETPLACE', name: 'Materials Marketplace', number: 7 },
-    { id: 'DEFECTS', name: 'AI Defect Detection', number: 8 },
-    { id: 'SITELOG', name: 'Site Log & Signatures', number: 9 },
-    { id: 'DOCUMENTS', name: 'Document Hub & CAD', number: 10 },
-    { id: 'CATALOG', name: 'Photos & Catalog', number: 11 },
-    { id: 'TEAM', name: 'Project Team & RBAC', number: 12 },
+    { id: 'BOQ', name: 'BOQ & Artisan Rates', number: 2 },
+    { id: 'GEOBIM', name: 'Geo-BIM AR Site Intelligence', number: 3 },
+    { id: 'POW', name: 'Program of Works (CPM)', number: 4 },
+    { id: 'TASKS', name: 'Tasks & Site Work', number: 5 },
+    { id: 'FINANCE', name: 'Finance & Receipts', number: 6 },
+    { id: 'INVENTORY', name: 'Inventory & Deliveries', number: 7 },
+    { id: 'SIDAP', name: 'SIDAP Feasibility', number: 8 },
+    { id: 'MARKETPLACE', name: 'Materials Marketplace', number: 9 },
+    { id: 'DEFECTS', name: 'AI Defect Detection', number: 10 },
+    { id: 'SITELOG', name: 'Site Log & Signatures', number: 11 },
+    { id: 'DOCUMENTS', name: 'Document Hub & CAD', number: 12 },
+    { id: 'CATALOG', name: 'Photos & Catalog', number: 13 },
+    { id: 'CONTACTS', name: 'Project Contacts Directory', number: 14 },
+    { id: 'TEAM', name: 'Project Team & RBAC', number: 15 },
   ];
 
   const currentModuleIndex = Math.max(0, MODULE_NAV_LIST.findIndex((m) => m.id === activeTab));
@@ -493,9 +523,14 @@ export const App: React.FC = () => {
     }
   };
 
+  // Current project contacts count
+  const currentProjectContactsCount = contacts.filter(
+    (c) => !currentProject || c.projectId === currentProject.id
+  ).length;
+
   // Workspace Layout Renderer
   const renderWorkspace = (isPhoneLayout: boolean) => (
-    <div className="flex flex-col flex-1 h-full overflow-hidden bg-[#FDFCFB]">
+    <div className="flex flex-col flex-1 h-full overflow-hidden bg-[#F8F9FA]">
       {/* Top Professional Header */}
       <Header
         currentProject={currentProject}
@@ -512,64 +547,72 @@ export const App: React.FC = () => {
         onOpenCreateProject={() => setShowCreateProjectModal(true)}
         onLogout={handleLogout}
         onOpenLookahead={() => setShowLookaheadModal(true)}
+        onOpenCommandPalette={() => setShowCommandPalette(true)}
+        onOpenContacts={() => setActiveTab('CONTACTS')}
+        contactsCount={currentProjectContactsCount}
         upcomingTasksCount={tasks.filter((t) => t.status !== 'COMPLETED').length}
       />
 
-      {/* Global Quick Navigation Bar */}
-      <div className="bg-white border-b border-stone-200 px-3 py-1.5 flex items-center justify-between gap-2 text-xs shrink-0 shadow-2xs">
-        <div className="flex items-center gap-1.5">
+      {/* Global Fluid Breadcrumb & Navigation Sub-Bar */}
+      <div className="bg-white/90 backdrop-blur-xs border-b border-stone-200/70 px-3 sm:px-6 py-2 flex items-center justify-between gap-3 text-xs shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            onClick={() => {
+              triggerHaptic(15);
+              setActiveTab('OVERVIEW');
+            }}
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'OVERVIEW'
+                ? 'bg-stone-900 text-white shadow-2xs'
+                : 'bg-stone-100/80 text-stone-600 hover:bg-stone-200 hover:text-stone-900'
+            }`}
+          >
+            <span>Overview</span>
+          </button>
+
+          <span className="text-stone-300 font-bold hidden sm:inline">/</span>
+
+          {/* Module Selector Pill */}
+          <div className="flex items-center gap-1">
+            <select
+              value={activeTab}
+              onChange={(e) => {
+                triggerHaptic(20);
+                setActiveTab(e.target.value as NavigationTab);
+              }}
+              className="px-2.5 py-1 rounded-lg bg-stone-50 hover:bg-stone-100 border border-stone-200 font-bold text-stone-900 text-xs cursor-pointer truncate max-w-[200px] sm:max-w-[300px] focus:outline-hidden"
+            >
+              {MODULE_NAV_LIST.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.number}. {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Step Arrows */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             onClick={handleNavPrev}
             disabled={currentModuleIndex === 0}
-            className="px-2.5 py-1 bg-[#FAF8F5] hover:bg-white text-stone-800 disabled:opacity-30 border border-stone-300 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-stone-50 hover:bg-stone-100 text-stone-700 disabled:opacity-30 border border-stone-200 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
             title="Previous Module"
           >
-            <span>← Prev</span>
+            <span>←</span>
+            <span className="hidden sm:inline">Prev</span>
           </button>
 
           <button
             onClick={handleNavNext}
             disabled={currentModuleIndex === MODULE_NAV_LIST.length - 1}
-            className="px-2.5 py-1 bg-stone-900 hover:bg-stone-800 text-white disabled:opacity-30 border border-stone-900 font-bold flex items-center gap-1 transition-colors cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-stone-900 hover:bg-stone-800 text-white disabled:opacity-30 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer shadow-2xs"
             title="Next Module"
           >
-            <span>Next →</span>
+            <span className="hidden sm:inline">Next</span>
+            <span>→</span>
           </button>
         </div>
-
-        {/* Quick Module Dropdown Switcher */}
-        <div className="flex items-center gap-1.5 overflow-x-auto">
-          <span className="text-[11px] text-stone-500 font-bold hidden sm:inline">Module:</span>
-          <select
-            value={activeTab}
-            onChange={(e) => {
-              triggerHaptic(20);
-              setActiveTab(e.target.value as NavigationTab);
-            }}
-            className="px-2 py-1 bg-[#FAF8F5] border border-stone-300 font-bold text-stone-900 text-xs cursor-pointer truncate max-w-[180px] sm:max-w-[260px]"
-          >
-            {MODULE_NAV_LIST.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.number}. {m.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Quick Jump to Overview */}
-        <button
-          onClick={() => {
-            triggerHaptic(20);
-            setActiveTab('OVERVIEW');
-          }}
-          className={`px-2 py-1 text-xs font-bold border transition-colors cursor-pointer ${
-            activeTab === 'OVERVIEW'
-              ? 'bg-stone-900 text-white border-stone-900'
-              : 'bg-[#FAF8F5] text-stone-700 hover:bg-white border-stone-300'
-          }`}
-        >
-          ⌂ Home
-        </button>
       </div>
 
       <div className="flex-1 flex overflow-hidden">
@@ -581,6 +624,7 @@ export const App: React.FC = () => {
             pendingTasksCount={pendingTasksCount}
             activeDefectCount={activeDefectsCount}
             openInstructionsCount={openInstructionsCount}
+            contactsCount={currentProjectContactsCount}
           />
         )}
 
@@ -750,6 +794,67 @@ export const App: React.FC = () => {
             </div>
           )}
 
+          {activeTab === 'BOQ' && (
+            <div className="relative z-10">
+              <ConstructionWatermark type="finance" opacity={0.06} />
+              <BOQModule
+                currentProject={currentProject || projects[0]}
+                onNavigateToTab={(tab) => setActiveTab(tab as NavigationTab)}
+              />
+            </div>
+          )}
+
+          {activeTab === 'GEOBIM' && (
+            <div className="relative z-10">
+              <ConstructionWatermark type="sidap" opacity={0.06} />
+              <GeoBIMModule
+                currentProject={currentProject || projects[0]}
+                onNavigateToTab={(tab) => setActiveTab(tab as NavigationTab)}
+                onLogDefectFromDiscrepancy={(disc) => {
+                  handleAddTask({
+                    projectId: currentProject?.id || 'proj-01',
+                    stageId: 'stage-1',
+                    title: `Rectify ${disc.elementTag} (${disc.deviationMillimeters > 0 ? '+' : ''}${disc.deviationMillimeters}mm Deviation)`,
+                    trade: 'Structural Engineering',
+                    locationDetails: disc.elementTag,
+                    assignedTo: 'Structural Engineer / Site Foreman',
+                    status: 'PENDING',
+                    source: 'CORRECTION',
+                    priority: disc.severity === 'CRITICAL_HAZARD' ? 'CRITICAL' : 'HIGH',
+                    durationDays: 3,
+                    startDate: new Date().toISOString().slice(0, 10),
+                    dueDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10),
+                    description: `${disc.deviationDescription} - Remedial: ${disc.recommendation}`,
+                    progress: 0,
+                    earlyStart: 0,
+                    earlyFinish: 3,
+                    lateStart: 0,
+                    lateFinish: 3,
+                    totalFloat: 0,
+                    isCritical: disc.severity === 'CRITICAL_HAZARD',
+                    dependencies: [],
+                  });
+                  setActiveTab('TASKS');
+                }}
+              />
+            </div>
+          )}
+
+          {activeTab === 'CONTACTS' && (
+            <div className="relative z-10 h-full flex flex-col">
+              <ConstructionWatermark type="overview" opacity={0.05} />
+              <ProjectContactsModule
+                currentProject={currentProject}
+                allProjects={projects}
+                currentUser={currentUser}
+                contacts={contacts}
+                onAddContact={handleAddContact}
+                onUpdateContact={handleUpdateContact}
+                onDeleteContact={handleDeleteContact}
+              />
+            </div>
+          )}
+
           {activeTab === 'TEAM' && (
             <div className="relative z-10">
               <ConstructionWatermark type="overview" opacity={0.06} />
@@ -879,7 +984,6 @@ export const App: React.FC = () => {
         {deviceMode === 'phone' && (
           <div className="w-full md:max-w-[420px] h-full md:h-[92vh] md:max-h-[890px] bg-white border border-stone-300 shadow-xl flex flex-col relative overflow-hidden">
             <div className="w-full h-full overflow-hidden flex flex-col bg-[#FDFCFB] relative">
-              <AndroidStatusBar />
               {renderWorkspace(true)}
             </div>
           </div>
@@ -888,7 +992,6 @@ export const App: React.FC = () => {
         {deviceMode === 'tablet' && (
           <div className="w-full max-w-[1020px] h-[92vh] max-h-[960px] bg-white border border-stone-300 shadow-xl flex flex-col relative overflow-hidden">
             <div className="w-full h-full overflow-hidden flex flex-col bg-[#FDFCFB] relative">
-              <AndroidStatusBar />
               {renderWorkspace(false)}
             </div>
           </div>
@@ -896,7 +999,6 @@ export const App: React.FC = () => {
 
         {deviceMode === 'responsive' && (
           <div className="w-full h-full min-h-screen md:h-[calc(100vh-45px)] flex flex-col bg-[#FDFCFB] overflow-hidden">
-            <AndroidStatusBar />
             {renderWorkspace(false)}
           </div>
         )}
@@ -917,6 +1019,35 @@ export const App: React.FC = () => {
         isOpen={showCreateProjectModal}
         onClose={() => setShowCreateProjectModal(false)}
         onCreateProject={handleCreateProject}
+      />
+
+      {/* Universal Smart Command Palette (⌘K) */}
+      <CommandPalette
+        isOpen={showCommandPalette}
+        onClose={() => setShowCommandPalette(false)}
+        onNavigate={(tab) => {
+          setActiveTab(tab);
+          setShowCommandPalette(false);
+        }}
+        allProjects={projects}
+        currentProject={currentProject}
+        onSelectProject={(proj) => {
+          setCurrentProject(proj);
+          setShowCommandPalette(false);
+        }}
+        tasks={tasks}
+        onOpenCreateProject={() => {
+          setShowCommandPalette(false);
+          setShowCreateProjectModal(true);
+        }}
+        onOpenDailyReport={() => {
+          setShowCommandPalette(false);
+          setShowDailyReportModal(true);
+        }}
+        onOpenLookahead={() => {
+          setShowCommandPalette(false);
+          setShowLookaheadModal(true);
+        }}
       />
 
       {/* Android Install PWA Modal */}

@@ -1,6 +1,6 @@
 {
   "name": "Eclectic Companion Pro",
-  "description": "Enterprise construction SaaS platform for project management, SIDAP site assessment, building materials marketplace, AI defect & safety detection, stakeholder site logs with digital signatures, and document viewers.",
+  "description": "Enterprise construction SaaS platform featuring Geo-BIM AR 3D site verification, AI Bill of Quantities extraction with dynamic artisan payment rate recommendations, SIDAP site assessment, building materials marketplace, AI defect detection, and tamper-evident stakeholder site logs.",
   "requestFramePermissions": [
     "camera",
     "geolocation"

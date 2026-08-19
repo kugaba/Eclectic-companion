@@ -17,6 +17,8 @@ export type UserRole =
 export type NavigationTab =
   | 'OVERVIEW'
   | 'POW'
+  | 'BOQ'
+  | 'GEOBIM'
   | 'TASKS'
   | 'FINANCE'
   | 'INVENTORY'
@@ -27,7 +29,27 @@ export type NavigationTab =
   | 'SITELOG'
   | 'DOCUMENTS'
   | 'CATALOG'
+  | 'CONTACTS'
   | 'TEAM';
+
+export interface ProjectContact {
+  id: string;
+  projectId: string;
+  name: string;
+  role: string;
+  category: 'CORE_TEAM' | 'CONSULTANT' | 'SUB_CONTRACTOR' | 'ARTISAN' | 'SUPPLIER' | 'CLIENT' | 'EMERGENCY';
+  trade?: string;
+  company?: string;
+  phone: string;
+  whatsapp?: string;
+  email?: string;
+  isEmergencyContact?: boolean;
+  isKeyStakeholder?: boolean;
+  notes?: string;
+  siteLocation?: string;
+  avatar?: string;
+  addedAt: string;
+}
 
 export interface User {
   id: string;
@@ -788,5 +810,187 @@ export interface ExtractedScheduleResult {
   totalEstimatedDays?: number;
   stages: ExtractedScheduleStage[];
   tasks?: ExtractedScheduleTask[];
+}
+
+// -------------------------------------------------------------
+// AI Bill of Quantities (BOQ) & Rate Recommendation Engine
+// -------------------------------------------------------------
+export type BOQTradeCategory =
+  | 'DEMOLITION_EARTHWORKS'
+  | 'CONCRETE_FORMWORK_REBAR'
+  | 'MASONRY_BLOCKWORK'
+  | 'STRUCTURAL_STEEL'
+  | 'CARPENTRY_JOINERY'
+  | 'ROOFING_WATERPROOFING'
+  | 'PLUMBING_DRAINAGE'
+  | 'ELECTRICAL_INSTALLATION'
+  | 'PLASTERING_SCREEDING'
+  | 'TILING_FLOORING'
+  | 'PAINTING_DECORATING'
+  | 'GLAZING_ALUMINUM'
+  | 'EXTERNAL_WORKS_LANDSCAPING'
+  | 'GENERAL_PRELIMINARIES';
+
+export interface BOQItem {
+  id: string;
+  itemCode: string; // e.g. "C-01", "M-04", "B-12"
+  tradeCategory: BOQTradeCategory;
+  tradeName: string; // e.g. "Reinforced Concrete Frame", "Masonry & Blockwork"
+  description: string;
+  quantity: number;
+  unit: string; // e.g. "m²", "m³", "kg", "tons", "nr", "lm", "bag"
+  
+  // Benchmark BOQ Rates (from document)
+  boqMaterialRate: number; // Material unit rate in currency
+  boqLaborRate: number; // Labor / Artisan unit rate in currency
+  boqEquipmentRate?: number; // Plant / tools rate
+  boqTotalUnitRate: number; // Material + Labor + Equip rate
+  boqTotalAmount: number; // boqTotalUnitRate * quantity
+
+  // Recommended Rates calculated dynamically by User Suggestion % Slider
+  recommendedLaborRate: number; // (e.g. 70% of boqLaborRate)
+  recommendedMaterialRate: number; // (e.g. 70% of boqMaterialRate)
+  recommendedTotalUnitRate: number;
+  recommendedTotalAmount: number;
+  savingsAmount: number; // (boqTotalAmount - recommendedTotalAmount)
+  savingsPercent: number;
+
+  notes?: string;
+  isApprovedForArtisans?: boolean;
+}
+
+export interface BOQSection {
+  id: string;
+  sectionNumber: number;
+  title: string;
+  tradeCategory: BOQTradeCategory;
+  description?: string;
+  subtotalBOQ: number;
+  subtotalRecommended: number;
+  laborSubtotalBOQ: number;
+  laborSubtotalRecommended: number;
+  materialSubtotalBOQ: number;
+  materialSubtotalRecommended: number;
+  items: BOQItem[];
+}
+
+export interface BOQExtractionResult {
+  id: string;
+  projectId: string;
+  documentName: string;
+  extractedAt: string;
+  currency: string; // e.g. "NGN" | "USD" | "GBP"
+  summary: string;
+  defaultLaborPercentage: number; // default e.g. 70
+  defaultMaterialPercentage: number; // default e.g. 70
+  
+  totalBOQAmount: number;
+  totalRecommendedAmount: number;
+  totalLaborBOQ: number;
+  totalLaborRecommended: number;
+  totalMaterialBOQ: number;
+  totalMaterialRecommended: number;
+  totalPotentialSavings: number;
+  
+  sections: BOQSection[];
+  tradeRateCards?: Record<string, { laborPct: number; materialPct: number }>;
+}
+
+// -------------------------------------------------------------
+// Geo-BIM AR & 3D Site Placement, Alignment & Verification
+// -------------------------------------------------------------
+export type GeoBIMAccuracyMode = 'GPS' | 'VISUAL_AR' | 'RTK_SURVEY';
+
+export interface GeoCoordinate {
+  latitude: number;
+  longitude: number;
+  altitude?: number; // meters above sea level
+  northing?: number; // UTM / National grid
+  easting?: number;
+  accuracyMeters?: number;
+}
+
+export interface SurveyControlPoint {
+  id: string;
+  code: string; // e.g. "BM-1", "P-01", "GRID-A1"
+  name: string;
+  type: 'BENCHMARK' | 'BOUNDARY_CORNER' | 'BUILDING_GRID' | 'ROAD_SETBACK';
+  latitude: number;
+  longitude: number;
+  elevation: number;
+  description: string;
+  isCalibrated: boolean;
+  residualErrorMm?: number;
+}
+
+export interface SiteBoundaryPolygon {
+  id: string;
+  points: Array<{
+    lat: number;
+    lng: number;
+    label: string;
+    distanceMeters?: number;
+    bearingDegrees?: number;
+  }>;
+  totalPerimeterMeters: number;
+  totalAreaSqm: number;
+  frontSetbackMeters: number;
+  rearSetbackMeters: number;
+  sideSetbackMeters: number;
+}
+
+export interface BIMLayerVisibility {
+  structuralGrid: boolean; // Column grid lines (A-F, 1-6)
+  columnsBeams: boolean; // Structural concrete/steel columns
+  slabsLevels: boolean; // Ground & Suspended Slabs
+  masonryWalls: boolean; // External & Partition sandcrete walls
+  roofStructure: boolean; // Trusses, rafters, covering
+  siteBoundaries: boolean; // Cadastral boundary & beacons
+  setbackLines: boolean; // Statutory building lines
+  mepServices: boolean; // Underground drainage, conduits
+  dimensions3D: boolean; // Real-time survey distance markers
+}
+
+export interface BIMDiscrepancy {
+  id: string;
+  elementTag: string; // e.g. "Column B/4", "North Boundary Setback", "Slab Level +1"
+  type: 'DIMENSIONAL_OFFSET' | 'SETBACK_ENCROACHMENT' | 'LEVEL_DEVIATION' | 'MISSING_ELEMENT' | 'ALIGNMENT_TILT';
+  severity: 'NEGLIGIBLE' | 'MINOR' | 'CRITICAL_HAZARD';
+  designCoordinate: { x: number; y: number; z: number };
+  measuredCoordinate: { x: number; y: number; z: number };
+  deviationMillimeters: number;
+  deviationDescription: string;
+  recommendation: string;
+  status: 'DETECTED' | 'TASK_ASSIGNED' | 'RECTIFIED';
+  flaggedAt: string;
+}
+
+export interface GeoBIMProject {
+  id: string;
+  projectId: string;
+  projectName: string;
+  modelFormat: 'GLB' | 'GLTF' | 'OBJ' | 'IFC_WIREFRAME';
+  modelUrl?: string;
+  
+  // Georeference Anchor
+  anchorCoordinate: GeoCoordinate;
+  trueNorthBearingDegrees: number; // 0-360
+  groundElevationMeters: number;
+  buildingHeightMeters: number;
+  numberOfFloors: number;
+  
+  // Survey benchmarks
+  controlPoints: SurveyControlPoint[];
+  boundary: SiteBoundaryPolygon;
+  
+  // Alignment & Calibration
+  calibrationStatus: 'UNCALIBRATED' | 'GPS_APPROXIMATE' | '3POINT_CALIBRATED' | 'RTK_CENTIMETER_LOCKED';
+  activeAccuracyMode: GeoBIMAccuracyMode;
+  rtkConnected: boolean;
+  rtkNtripServer?: string;
+  positionalAccuracyCm: number; // e.g. 2.4 cm in RTK, 45 cm in Visual AR, 320 cm in GPS
+  
+  // Verification Discrepancies
+  discrepancies: BIMDiscrepancy[];
 }
 

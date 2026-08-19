@@ -1,56 +1,70 @@
 @import "tailwindcss";
 
 @layer base {
+  :root {
+    --brand-charcoal: #1E232A;
+    --brand-charcoal-dark: #14181F;
+    --brand-sandstone: #C5B49D;
+    --brand-sandstone-light: #F4EFE6;
+    --brand-sandstone-dark: #8C765B;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #FDFCFB; /* Crisp warm white/beige foundation */
-    color: #292524; /* Warm dark stone grey */
+    background-color: #F8F9FA;
+    color: #1E293B;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   
   code, kbd, samp, pre {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
-  /* Straight line edge discipline across inputs, cards, and buttons */
-  button, input, select, textarea, div {
-    /* Enforce sharp, precision architectural line work */
-    box-sizing: border-box;
-  }
-
-  /* Universal straight line edge override */
-  .rounded, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-full {
-    border-radius: 0px !important;
+  /* Smooth transition on interactive controls */
+  button, a, input, select, textarea {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 150ms;
   }
 }
 
-/* Custom scrollbar styling in sleek warm grey and subtle beige */
+/* Custom scrollbar styling in sleek refined neutral tones */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #F5F2EC; /* Light warm beige */
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #D6D3D1; /* Stone grey */
-  border-radius: 0px;
+  background: #CBD5E1;
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #B45309; /* Warm amber gold */
+  background: #94A3B8;
 }
 
-/* Precision architectural straight lines utility */
-.straight-edge {
-  border-radius: 0px !important;
-}
-
-/* Minimalist beige/grey architectural grid */
+/* Subtle architectural grid pattern */
 .bg-blueprint-grid {
-  background-size: 24px 24px;
+  background-size: 28px 28px;
   background-image: 
-    linear-gradient(to right, rgba(214, 211, 209, 0.4) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(214, 211, 209, 0.4) 1px, transparent 1px);
+    linear-gradient(to right, rgba(203, 213, 225, 0.25) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(203, 213, 225, 0.25) 1px, transparent 1px);
+}
+
+/* Glassmorphic elevation */
+.glass-panel {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.dark-glass-panel {
+  background: rgba(22, 26, 34, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }

@@ -43,6 +43,9 @@ export const registerUserWithFirebase = async (
   pass: string,
   profile: Partial<User>
 ): Promise<User> => {
+  if (!auth || !db) {
+    throw new Error('Firebase is not initialized. Using local offline profile.');
+  }
   const cred = await createUserWithEmailAndPassword(auth, email, pass);
   const fbUser = cred.user;
 
@@ -70,6 +73,9 @@ export const registerUserWithFirebase = async (
 };
 
 export const loginUserWithFirebase = async (email: string, pass: string): Promise<User> => {
+  if (!auth || !db) {
+    throw new Error('Firebase is not initialized. Using local offline profile.');
+  }
   const cred = await signInWithEmailAndPassword(auth, email, pass);
   const fbUser = cred.user;
 
@@ -97,6 +103,9 @@ export const loginUserWithFirebase = async (email: string, pass: string): Promis
 };
 
 export const loginWithGoogle = async (role?: UserRole): Promise<User> => {
+  if (!auth || !db) {
+    throw new Error('Firebase is not initialized. Using local offline profile.');
+  }
   const result = await signInWithPopup(auth, googleAuthProvider);
   const fbUser = result.user;
 
@@ -123,10 +132,15 @@ export const loginWithGoogle = async (role?: UserRole): Promise<User> => {
 };
 
 export const logoutFirebaseUser = async () => {
-  await signOut(auth);
+  if (auth) {
+    await signOut(auth);
+  }
 };
 
 export const subscribeToAuthUser = (callback: (user: User | null) => void) => {
+  if (!auth || !db) {
+    return () => {};
+  }
   return onAuthStateChanged(auth, async (fbUser: FirebaseUser | null) => {
     if (!fbUser) {
       callback(null);
@@ -161,6 +175,7 @@ export const syncFirestoreDoc = async <T extends { id: string }>(
   collectionName: string,
   item: T
 ) => {
+  if (!db) return;
   try {
     const docRef = doc(db, collectionName, item.id);
     await setDoc(docRef, { ...item, updatedAt: serverTimestamp() }, { merge: true });
@@ -170,6 +185,7 @@ export const syncFirestoreDoc = async <T extends { id: string }>(
 };
 
 export const deleteFirestoreDoc = async (collectionName: string, id: string) => {
+  if (!db) return;
   try {
     await deleteDoc(doc(db, collectionName, id));
   } catch (err) {
@@ -182,6 +198,10 @@ export const subscribeToCollection = <T extends { id: string }>(
   callback: (items: T[]) => void,
   fallbackItems: T[] = []
 ) => {
+  if (!db) {
+    callback(fallbackItems);
+    return () => {};
+  }
   const colRef = collection(db, collectionName);
   return onSnapshot(
     colRef,

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Building2,
   Lock,
   Mail,
   User as UserIcon,
@@ -19,6 +18,7 @@ import { User, UserRole } from '../../types';
 import { loginUserWithFirebase, registerUserWithFirebase, signInWithGooglePopup } from '../../services/firebaseService';
 import { triggerHaptic } from '../../utils/haptics';
 import { ConstructionWatermark } from '../common/ConstructionWatermark';
+import { EclecticLogo } from '../common/EclecticLogo';
 
 interface LoginPageProps {
   onLogin: (user: User) => void;
@@ -206,25 +206,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
 
       <div className="w-full max-w-md relative z-10">
         {/* Logo & App Brand Header */}
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 bg-stone-900 border border-stone-800 shadow-sm mb-3">
-            <Building2 className="w-7 h-7 text-[#F5F2EC]" />
-          </div>
-          <div className="flex items-center justify-center gap-2 mb-1">
-            <h1 className="text-2xl font-bold text-stone-900 tracking-tight">
-              Eclectic Companion Pro
-            </h1>
-          </div>
-          <div className="flex items-center justify-center gap-1.5 text-xs text-stone-600 font-semibold">
-            <Cloud className="w-3.5 h-3.5 text-stone-700" />
-            <span>Enterprise Construction Workspace</span>
+        <div className="text-center mb-8 flex flex-col items-center">
+          <EclecticLogo size="lg" showText={true} />
+          <div className="flex items-center justify-center gap-1.5 text-xs text-stone-500 font-semibold mt-3">
+            <Cloud className="w-3.5 h-3.5 text-stone-400" />
+            <span>Field Intelligence & Construction Workspace</span>
           </div>
         </div>
 
-        {/* Main Authentication Card with Minimalist White/Grey/Beige Styling */}
-        <div className="bg-white border border-stone-300 p-6 sm:p-8 shadow-xs space-y-6">
+        {/* Main Authentication Card with Minimalist Clean Styling */}
+        <div className="bg-white rounded-3xl border border-stone-200/80 p-6 sm:p-8 shadow-xl space-y-6">
           {/* Tab Switcher */}
-          <div className="grid grid-cols-2 p-1 bg-stone-100 border border-stone-200">
+          <div className="grid grid-cols-2 p-1 bg-stone-100 rounded-xl border border-stone-200/60">
             <button
               type="button"
               onClick={() => {
